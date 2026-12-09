@@ -18,7 +18,8 @@ check targetSdkVersion "$target" "$(printf '%s\n' "$badging" | sed -n "s/^target
 check minSdkVersion "$min" "$(printf '%s\n' "$badging" | sed -n "s/^minSdkVersion:'\([^']*\)'.*/\1/p")"
 check debuggable yes "$(printf '%s\n' "$badging" | grep -q "^application-debuggable" && echo yes || echo no)"
 cert=$("$apksigner" verify --verbose --print-certs "$apk" 2>&1); signer_rc=$?
-dn=$(printf '%s\n' "$cert" | sed -n 's/^Signer #1 certificate DN: //p' | head -1)
+# v1-only APKs print «Signer #1 certificate DN:», v2+ «V2 Signer: certificate DN:» (CI run 48307443584).
+dn=$(printf '%s\n' "$cert" | sed -n 's/^.*[Ss]igner.*certificate DN: //p' | head -1)
 check "apksigner verify" 0 "$signer_rc"
 check "debug signer (CN=Android Debug in the DN)" yes "$(case "$dn" in *"CN=Android Debug"*) echo yes;; *) echo no;; esac)"
 [ -n "$dn" ] && echo "     DN: $dn" || { echo "     apksigner said:"; printf '%s\n' "$cert" | head -15 | sed 's/^/       /'; }

@@ -15,10 +15,16 @@ launch() {
   adb shell am force-stop $pkg
   adb shell am start -W -n $pkg/.ui.MainActivity
 }
-tap() { # text
-  adb shell uiautomator dump /sdcard/ui.xml
-  adb pull /sdcard/ui.xml ui.xml
-  adb shell input tap $(python3 ci/tap.py ui.xml "$1")
+tap() { # text: retries the dump until the node is on screen, and fails loudly when it never is
+  local xy=""
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    adb shell uiautomator dump /sdcard/ui.xml
+    adb pull /sdcard/ui.xml ui.xml
+    if xy=$(python3 ci/tap.py ui.xml "$1"); then break; fi
+    xy=""; sleep 2
+  done
+  [ -n "$xy" ] || { echo "never found '$1' on screen"; exit 1; }
+  adb shell input tap $xy
 }
 adb shell settings put system font_scale 1.0
 
