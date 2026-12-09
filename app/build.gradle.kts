@@ -6,7 +6,12 @@ plugins {
 
 android {
     namespace = "group.grafica.shakelight"
-    compileSdk = 37
+    // Compose 1.13 needs the Android 17 minor SDK 37.1 or later (checkDebugAarMetadata, CI run 1).
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "group.grafica.shakelight"
