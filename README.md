@@ -1,4 +1,4 @@
-# Shake Light
+# Handlight
 
 An Android app that turns the flashlight on and off when you shake the phone. It is designed to work with the screen off.
 
@@ -14,26 +14,28 @@ The screenshots come from the CI emulator, an Android 15 Pixel 6 profile. That e
 
 ## Try it
 
-The app is not on Google Play. A ready-made test build is attached to the release [v0.1.0](https://github.com/Grafica-Group/shake-light/releases/tag/v0.1.0): the file `shake-light-v0.1.0-debug.apk` (13 MB), built by this repository's CI. Its sha256 is in the release notes. Inside the app, **App info** shows version 1.0.0; that is the app's own number, and the release is tagged 0.1.0 because it is the first test build.
+The app is not on Google Play. A ready-made test build is attached to the release [v0.1.1](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.1): the file `handlight-v0.1.1-debug.apk` (13 MB), built by this repository's CI. Its sha256 is in the release notes. Inside the app, **App info** shows version 0.1.1.
+
+The app was called Shake Light until v0.1.0, and this repository was `shake-light`; GitHub forwards the old links. Handlight 0.1.1 is the same app (the same package) under the new name, so it installs as an update over Shake Light 0.1.0. Each CI build may carry a different debug signature; if Android refuses the update, uninstall Shake Light first.
 
 ### On an Android phone (Android 8.0 or later)
 
-1. On the phone, open [the release page](https://github.com/Grafica-Group/shake-light/releases/tag/v0.1.0) in Chrome or another browser.
-2. Under **Assets**, tap `shake-light-v0.1.0-debug.apk`. The browser may warn that this type of file can harm your device; choose to download it anyway.
+1. On the phone, open [the release page](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.1) in Chrome or another browser.
+2. Under **Assets**, tap `handlight-v0.1.1-debug.apk`. The browser may warn that this type of file can harm your device; choose to download it anyway.
 3. Open the downloaded file: tap the download notification, or find it in the Files or Downloads app. Android will say that the browser is not allowed to install unknown apps. Tap **Settings**, switch on **Allow from this source**, then go back and tap **Install**. The wording differs slightly between phone makers.
 4. If Google Play Protect warns that the app is unknown to it, look for the option to install anyway (often under **More details**). This happens because the app is not from Play.
-5. Open **Shake Light**. Check that the **Turn the flashlight on** button is active. Tapping it should light the flash, and the button then reads **Turn the flashlight off**.
-6. Tap **Start shake detection**. On Android 13 and later the phone asks whether Shake Light may send notifications; allow it. Older versions do not ask. The notification **Shake detection is on** appears, with a **Stop** button. If you refuse, detection still runs, but there is no notification and you stop it from the app.
+5. Open **Handlight**. Check that the **Turn the flashlight on** button is active. Tapping it should light the flash, and the button then reads **Turn the flashlight off**.
+6. Tap **Start shake detection**. On Android 13 and later the phone asks whether Handlight may send notifications; allow it. Older versions do not ask. The notification **Shake detection is on** appears, with a **Stop** button. If you refuse, detection still runs, but there is no notification and you stop it from the app.
 7. Shake the phone firmly back and forth twice. The flashlight should turn on. Shake twice again to turn it off.
 8. Then with the screen off: press the power button to lock the phone, wait a few seconds, and shake twice.
 9. If nothing happens, choose **High: a light shake is enough** under **Sensitivity** and try again. Medium is the default.
 
-What to expect: this is the first time the app meets a real phone. The flashlight button and the shake are designed to work, but neither has been seen working yet (see [Verified and not verified](#verified-and-not-verified)). Some phone makers' battery settings stop background apps, which would stop detection with the screen off (see [Limits](#limits)). Please note the phone model, the sensitivity, and whether the shake worked with the screen on and with it off, and report it in [an issue](https://github.com/Grafica-Group/shake-light/issues) on this repository.
+What to expect: this is the first time the app meets a real phone. The flashlight button and the shake are designed to work, but neither has been seen working yet (see [Verified and not verified](#verified-and-not-verified)). Some phone makers' battery settings stop background apps, which would stop detection with the screen off (see [Limits](#limits)). Please note the phone model, the sensitivity, and whether the shake worked with the screen on and with it off, and report it in [an issue](https://github.com/Grafica-Group/handlight/issues) on this repository.
 
 When you are done:
 
 - Tap **Stop** in the notification, or **Stop shake detection** in the app.
-- To uninstall, press and hold the Shake Light icon, tap **App info**, then **Uninstall**. On most phones, Settings › Apps › Shake Light › Uninstall also works.
+- To uninstall, press and hold the Handlight icon, tap **App info**, then **Uninstall**. On most phones, Settings › Apps › Handlight › Uninstall also works.
 - Switch the browser's **Allow from this source** back off: Settings › Apps › your browser › Install unknown apps. On some phones it is under Special app access; searching Settings for «install unknown apps» finds it.
 - A later test build may be signed differently. If Android refuses to install it over this one, uninstall this one first.
 
@@ -53,8 +55,8 @@ Steps:
 2. Open the `.dmg` and drag Android Studio into Applications. On first launch, accept the setup wizard's standard install; it downloads the Android SDK and the emulator.
 3. On the welcome screen, choose **More Actions › Virtual Device Manager**, then create a virtual device: pick a phone profile (for example Pixel 6), then a system image (Android 8.0 or later; a recent one is best), then **Finish** ([Google's steps](https://developer.android.com/studio/run/managing-avds)). On an Apple-silicon Mac, pick an image whose ABI is **arm64-v8a**. If the image shows a download icon, click it, accept the licence and wait for it to finish.
 4. Start the virtual device and wait for its home screen.
-5. Download `shake-light-v0.1.0-debug.apk` from [the release](https://github.com/Grafica-Group/shake-light/releases/tag/v0.1.0) on the Mac and drag the file onto the emulator window to install it.
-6. Open **Shake Light** in the emulator.
+5. Download `handlight-v0.1.1-debug.apk` from [the release](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.1) on the Mac and drag the file onto the emulator window to install it.
+6. Open **Handlight** in the emulator.
 
 What you will see: the emulator has no flashlight. The screen says **This phone has no flashlight**, and the **Turn the flashlight on** button is greyed out. That is expected, not a fault. You can try **Start shake detection**, the notification and its **Stop** button, the sensitivity choices, and switching the pocket guard on and off.
 
@@ -129,7 +131,7 @@ The project builds in GitHub Actions; you do not need a local SDK to read the re
 | Job | What it runs |
 |---|---|
 | Unit tests and lint | `testDebugUnitTest lintDebug`: detector, pocket guard, sampling policy, palette contrast (29 tests) |
-| Debug APK | `assembleDebug`. Then `ci/assert-apk.sh` reads the APK with `aapt2` and `apksigner`: package, target and min SDK, debuggable, and the debug signer. The step first runs it with a wrong target SDK and fails unless that is refused. The APK is uploaded as the `shake-light-debug-apk` artefact. |
+| Debug APK | `assembleDebug`. Then `ci/assert-apk.sh` reads the APK with `aapt2` and `apksigner`: package, target and min SDK, label, debuggable, and the debug signer. The step first runs it with a wrong target SDK and with the old label «Shake Light», and fails unless both are refused. It also reads the v0.1.0 release APK and checks that it is still labelled Shake Light. The APK is uploaded as the `handlight-debug-apk` artefact. |
 | Instrumented tests (emulator) | Android 15 emulator (10 tests): the screen's semantics and target sizes, and the real foreground service started and stopped both ways. Also captures the screenshots above. |
 
 To build locally you need JDK 17 and the Android SDK with the platform `android-37.2`. Run `./gradlew testDebugUnitTest assembleDebug`, then `./gradlew connectedDebugAndroidTest` with a device attached.

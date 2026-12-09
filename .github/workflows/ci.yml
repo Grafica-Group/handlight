@@ -49,16 +49,32 @@ jobs:
       - name: Read the APK (a wrong expectation must fail first)
         run: |
           apk=app/build/outputs/apk/debug/app-debug.apk
-          if ci/assert-apk.sh "$apk" group.grafica.shakelight 99 26; then
+          if ci/assert-apk.sh "$apk" group.grafica.shakelight 99 26 Handlight; then
             echo "control failed: a wrong targetSdk passed"; exit 1
           else
             echo "control ok: a wrong targetSdk was refused (exit $?)"
           fi
-          ci/assert-apk.sh "$apk" group.grafica.shakelight 37 26
+          if ci/assert-apk.sh "$apk" group.grafica.shakelight 37 26 "Shake Light"; then
+            echo "control failed: the old label «Shake Light» passed on the new APK"; exit 1
+          else
+            echo "control ok: the old label was refused on the new APK (exit $?)"
+          fi
+          ci/assert-apk.sh "$apk" group.grafica.shakelight 37 26 Handlight
           sha256sum "$apk"
+      - name: Read the v0.1.0 release APK (the name before Handlight)
+        run: |
+          old=$RUNNER_TEMP/shake-light-v0.1.0-debug.apk
+          curl -fsSL -o "$old" https://github.com/Grafica-Group/handlight/releases/download/v0.1.0/shake-light-v0.1.0-debug.apk
+          echo "701d2ab8446795a831a2b3727e66f7910eb334f9a75463ac6c6bc183c61ab246  $old" | sha256sum -c -
+          if ci/assert-apk.sh "$old" group.grafica.shakelight 37 26 Handlight; then
+            echo "control failed: v0.1.0 read as Handlight"; exit 1
+          else
+            echo "control ok: v0.1.0 is not labelled Handlight (exit $?)"
+          fi
+          ci/assert-apk.sh "$old" group.grafica.shakelight 37 26 "Shake Light"
       - uses: actions/upload-artifact@v7
         with:
-          name: shake-light-debug-apk
+          name: handlight-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 

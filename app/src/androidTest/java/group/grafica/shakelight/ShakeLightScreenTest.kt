@@ -69,7 +69,7 @@ class ShakeLightScreenTest {
     @Test
     fun titleAndSectionsAreHeadingsForTalkBack() {
         show()
-        rule.onNode(hasText("Shake Light") and isHeading).assertExists()
+        rule.onNode(hasText("Handlight") and isHeading).assertExists()
         rule.onNode(hasText("Sensitivity") and isHeading).assertExists()
     }
 

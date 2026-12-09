@@ -1,4 +1,4 @@
-# Shake Light, for Claude sessions
+# Handlight (formerly Shake Light), for Claude sessions
 
 Android app (Kotlin, Jetpack Compose) that toggles the flashlight on a shake. Portfolio piece of Grafica Group.
 

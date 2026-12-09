@@ -96,7 +96,7 @@ ls -l screenshots
 adb shell settings get global hide_error_dialogs
 adb logcat -d -b events | grep am_anr || echo "no am_anr in the events log before the control"
 
-# Control, after the screenshots so the phase above runs as shipped. Freeze Shake Light in the foreground
+# Control, after the screenshots so the phase above runs as shipped. Freeze Handlight in the foreground
 # and touch it: the input dispatcher declares it not responding. With the setting off the dialog must
 # appear (the red: what broke attempts 1 and 2); with it on the app must be killed with no dialog.
 anr_window() { adb shell dumpsys window windows | grep -q "Application Not Responding: $pkg"; }
