@@ -72,6 +72,12 @@ class ShakeDetectorTest {
         assertEquals(0, count(Sensitivity.MEDIUM, strokes(listOf(200), 5f)))
     }
 
+    // PLANTED RED (Commission 2278): false on purpose, to prove CI fails on a detector test. Reverted next commit.
+    @Test
+    fun plantedRedASingleJoltTriggers() {
+        assertEquals(1, count(Sensitivity.MEDIUM, strokes(listOf(200), 5f)))
+    }
+
     @Test
     fun aJoltThatRingsCountsAsOneStroke() {
         val samples = (0 until 100).map { i ->
