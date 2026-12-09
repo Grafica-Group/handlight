@@ -42,9 +42,18 @@ torch_counts() { # sets on and off from the camera service's event log
   on=$(grep -c "Torch for camera id .* turned on" "$out/camera-now.txt" || true)
   off=$(grep -c "Torch for camera id .* turned off" "$out/camera-now.txt" || true)
 }
-dump() { # the screen's node tree into $out/ui.xml
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null || true
-  adb pull /sdcard/ui.xml "$out/ui.xml" >/dev/null || true
+dump() { # the screen's node tree into $out/ui.xml; closes a system «isn't responding» dialog first
+  # hide_error_dialogs stops new dialogs only. One raised during boot can already cover the screen
+  # (run 48419394984: «Pixel Launcher isn't responding» hid v0.1.1's screen; C2297 met it in emulator.sh).
+  local xy
+  for j in 1 2 3; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null || true
+    adb pull /sdcard/ui.xml "$out/ui.xml" >/dev/null || true
+    grep -q "isn't responding" "$out/ui.xml" 2>/dev/null || return 0
+    echo "dialog: $(python3 -c "import sys,xml.etree.ElementTree as E;print([n.get('text') for n in E.parse(sys.argv[1]).iter('node') if n.get('text')])" "$out/ui.xml"); closing it"
+    xy=$(python3 ci/tap.py "$out/ui.xml" "Close app") && adb shell input tap $xy
+    sleep 3
+  done
 }
 tap() { # text: retries, and scrolls down then up when the node is off screen
   local xy=""
