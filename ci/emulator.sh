@@ -2,10 +2,20 @@
 # Runs inside the emulator: instrumented tests, then screenshots of the real app for the README.
 # The CI emulator has no flashlight, so the torch button shows disabled with its explanation.
 set -eux
+pkg=group.grafica.shakelight
+adb shell getprop ro.build.fingerprint
+
+# System apps on the loaded CI emulator go unresponsive, and their «isn't responding» dialog then covers
+# the screen (run 48325668908, attempts 1 and 2: Messages, then Pixel Launcher). Global setting
+# hide_error_dialogs=1 makes ActivityTaskManagerService stop showing error dialogs (it is read again by a
+# content observer when it changes), and AppErrors then kills the unresponsive app instead of asking.
+# Source: AOSP android15-release, ActivityTaskManagerService.java and AppErrors.java (Commission 2297).
+# The control at the end of this script provokes the dialog with the setting off, and fails if it is hidden.
+adb shell settings put global hide_error_dialogs 1
+
 ./gradlew --no-daemon connectedDebugAndroidTest
 ./gradlew --no-daemon installDebug
 mkdir -p screenshots
-pkg=group.grafica.shakelight
 adb shell pm grant $pkg android.permission.POST_NOTIFICATIONS
 shot() { # name
   sleep 3
@@ -15,17 +25,20 @@ launch() {
   adb shell am force-stop $pkg
   adb shell am start -W -n $pkg/.ui.MainActivity
 }
+texts() { # the texts of the nodes in ui.xml
+  python3 -c "import sys,xml.etree.ElementTree as E;print([n.get('text') for n in E.parse('ui.xml').iter('node') if n.get('text')])"
+}
 tap() { # text: retries the dump until the node is on screen, and fails loudly when it never is
   local xy=""
   for i in 1 2 3 4 5 6 7 8 9 10; do
-    adb shell uiautomator dump /sdcard/ui.xml
-    adb pull /sdcard/ui.xml ui.xml
+    adb shell uiautomator dump /sdcard/ui.xml || true
+    adb pull /sdcard/ui.xml ui.xml || true
     if xy=$(python3 ci/tap.py ui.xml "$1"); then break; fi
     xy=""; sleep 2
   done
   if [ -z "$xy" ]; then
     echo "never found '$1' on screen; texts in the last dump:"
-    python3 -c "import sys,xml.etree.ElementTree as E;print([n.get('text') for n in E.parse('ui.xml').iter('node') if n.get('text')])"
+    texts || true
     adb exec-out screencap -p > screenshots/failure.png
     exit 1
   fi
@@ -56,3 +69,68 @@ adb shell settings put system font_scale 2.0
 launch; shot dark-font-200
 adb shell settings put system font_scale 1.0
 ls -l screenshots
+
+# What the setting did in the screenshot phase: any ANR the system logged, which no dialog showed.
+adb shell settings get global hide_error_dialogs
+adb logcat -d -b events | grep am_anr || echo "no am_anr in the events log before the control"
+
+# Control, after the screenshots so the phase above runs as shipped. Freeze Shake Light in the foreground
+# and touch it: the input dispatcher declares it not responding. With the setting off the dialog must
+# appear (the red: what broke attempts 1 and 2); with it on the app must be killed with no dialog.
+anr_window() { adb shell dumpsys window windows | grep -q "Application Not Responding: $pkg"; }
+freeze() { # pid: SIGSTOP as the app's own uid (debug build), root as the fallback
+  adb shell run-as $pkg kill -STOP "$1" || adb shell su 0 kill -STOP "$1"
+}
+provoke() { # freezes a fresh launch and touches it; prints the pid
+  launch >&2
+  sleep 2
+  local pid; pid=$(adb shell pidof $pkg | tr -d '\r')
+  freeze "$pid" >&2
+  adb shell input tap 540 1200 >&2
+  sleep 1
+  adb shell input tap 540 1200 >&2
+  echo "$pid"
+}
+
+adb shell settings put global hide_error_dialogs 0
+pid=$(provoke)
+seen=""
+for i in $(seq 1 60); do
+  if anr_window; then seen=yes; break; fi
+  sleep 3
+done
+if [ -z "$seen" ]; then
+  echo "control failed: with hide_error_dialogs=0 a frozen $pkg (pid $pid) raised no ANR dialog in 180 s"
+  adb logcat -d -b events | grep am_anr || true
+  adb exec-out screencap -p > screenshots/control-red-missing.png
+  exit 1
+fi
+tap "Close app"   # read with the same dump that failed attempts 1 and 2; dies loudly if the dialog is not there
+echo "control red ok: the dialog appeared with the setting off, and «Close app» was on screen"
+
+adb shell settings put global hide_error_dialogs 1
+pid=$(provoke)
+killed=""
+for i in $(seq 1 60); do
+  if anr_window; then
+    echo "control failed: with hide_error_dialogs=1 the ANR dialog still appeared"
+    adb exec-out screencap -p > screenshots/control-green-dialog.png
+    exit 1
+  fi
+  if ! adb shell pidof $pkg >/dev/null; then killed=yes; break; fi
+  sleep 3
+done
+if [ -z "$killed" ]; then
+  echo "control failed: with hide_error_dialogs=1 the frozen $pkg (pid $pid) was never declared not responding"
+  adb logcat -d -b events | grep am_anr || true
+  exit 1
+fi
+sleep 3
+adb shell uiautomator dump /sdcard/ui.xml
+adb pull /sdcard/ui.xml ui.xml
+texts
+if texts | grep -q "isn't responding"; then
+  echo "control failed: an «isn't responding» text is on screen with the setting on"; exit 1
+fi
+adb logcat -d -b events | grep "am_anr.*$pkg"
+echo "control green ok: the system logged the ANR, killed pid $pid and showed no dialog"
