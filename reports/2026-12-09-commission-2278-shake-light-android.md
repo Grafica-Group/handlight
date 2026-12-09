@@ -4,7 +4,7 @@
 |---|---|
 | **Plan row** | 15.4, `plans/10-growth.md` (Shake Light, portfolio piece) · re-issue of C2255, never launched · sent by PM 12.09.03 |
 | **Session** | 09/12/2026 06:34 to 07:46 CST · Claude Code headless, `~/proyectos/shake-light`, Opus 5.5, the Mac's plan login · Browser: none |
-| **Repository** | `Grafica-Group/shake-light`, private, created by this session (delegated) · branch `main` |
+| **GitHub** | `Grafica-Group/shake-light`, private, created by this session (delegated) · branch `main` |
 | **HEAD** | Code at `a01392f05cad36b1d4555c05cf75f09bf10e4837` · CI run 48312875038 green on that SHA, three jobs, read by `gh`, attempt 1 and its emulator rerun (attempt 2). This report is committed on top of it, and that commit's own run is read in the gestion pointer. |
 | **Build** | GitHub Actions only. The Mac has no Java and no Android SDK; nothing was installed system-wide. |
 | **Sent, paid, signed** | Nothing. No Play Console account, no payment, no release key, no publication. |
@@ -166,4 +166,4 @@ Commits carry the co-author line «Claude Opus 5.5 <noreply [at] anthropic.com>�
 Method failure: I wrote the CI's signer check to an apksigner output format I assumed («Signer #1») without reading the tool's output first, which cost two CI rounds. I fixed the emulator screenshot failure on a guessed cause (screen asleep) before seeing the failing screen, and its 2-of-2 green does not prove that cause. My first simulation ran unseeded, and its figures differed from the committed script's by up to 10 points, so the KDoc quoted numbers nobody could reproduce until the critic forced the script into the repository. One `rm -rf ./*` in a scratch folder was refused by the safety check: an unneeded removal that a fresh temp folder replaced.
 PARA: none — the deposit is this project's own report in shake-light/reports/; gestion holds only the pointer
 
-Deposit bytes above this line: 15113 · sha256 above this line: 0dc8973c69a9d903a35af5a21053691497691a1a338e85ce73d87afd8cbe0f1d
+Deposit bytes above this line: 15109 · sha256 above this line: 8712f3d88368819f3422524dc0f95c31a0fc2c57a3f23a0626cb10884601817b
