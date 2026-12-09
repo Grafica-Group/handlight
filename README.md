@@ -12,6 +12,54 @@ Kotlin · Jetpack Compose · Material 3 · minSdk 26 (Android 8.0) · targetSdk 
 
 The screenshots come from the CI emulator, an Android 15 Pixel 6 profile. That emulator has no flashlight, so the screen says so and the flashlight button is disabled. On a phone with a flash the button is expected to be active.
 
+## Try it
+
+The app is not on Google Play. A ready-made test build is attached to the release [v0.1.0](https://github.com/Grafica-Group/shake-light/releases/tag/v0.1.0): the file `shake-light-v0.1.0-debug.apk` (13 MB), built by this repository's CI. Its sha256 is in the release notes. Inside the app, **App info** shows version 1.0.0; that is the app's own number, and the release is tagged 0.1.0 because it is the first test build.
+
+### On an Android phone (Android 8.0 or later)
+
+1. On the phone, open [the release page](https://github.com/Grafica-Group/shake-light/releases/tag/v0.1.0) in Chrome or another browser.
+2. Under **Assets**, tap `shake-light-v0.1.0-debug.apk`. The browser may warn that this type of file can harm your device; choose to download it anyway.
+3. Open the downloaded file: tap the download notification, or find it in the Files or Downloads app. Android will say that the browser is not allowed to install unknown apps. Tap **Settings**, switch on **Allow from this source**, then go back and tap **Install**. The wording differs slightly between phone makers.
+4. If Google Play Protect warns that the app is unknown to it, look for the option to install anyway (often under **More details**). This happens because the app is not from Play.
+5. Open **Shake Light**. Check that the **Turn the flashlight on** button is active. Tapping it should light the flash, and the button then reads **Turn the flashlight off**.
+6. Tap **Start shake detection**. On Android 13 and later the phone asks whether Shake Light may send notifications; allow it. Older versions do not ask. The notification **Shake detection is on** appears, with a **Stop** button. If you refuse, detection still runs, but there is no notification and you stop it from the app.
+7. Shake the phone firmly back and forth twice. The flashlight should turn on. Shake twice again to turn it off.
+8. Then with the screen off: press the power button to lock the phone, wait a few seconds, and shake twice.
+9. If nothing happens, choose **High: a light shake is enough** under **Sensitivity** and try again. Medium is the default.
+
+What to expect: this is the first time the app meets a real phone. The flashlight button and the shake are designed to work, but neither has been seen working yet (see [Verified and not verified](#verified-and-not-verified)). Some phone makers' battery settings stop background apps, which would stop detection with the screen off (see [Limits](#limits)). Please note the phone model, the sensitivity, and whether the shake worked with the screen on and with it off, and report it in [an issue](https://github.com/Grafica-Group/shake-light/issues) on this repository.
+
+When you are done:
+
+- Tap **Stop** in the notification, or **Stop shake detection** in the app.
+- To uninstall, press and hold the Shake Light icon, tap **App info**, then **Uninstall**. On most phones, Settings › Apps › Shake Light › Uninstall also works.
+- Switch the browser's **Allow from this source** back off: Settings › Apps › your browser › Install unknown apps. On some phones it is under Special app access; searching Settings for «install unknown apps» finds it.
+- A later test build may be signed differently. If Android refuses to install it over this one, uninstall this one first.
+
+### On a Mac, with Android's emulator
+
+A Mac cannot run an APK by itself. Google's free Android Studio includes an emulator: a virtual Android phone in a window.
+
+What it needs, from Google's pages (read 9 December 2026):
+
+- The Mac download of Android Studio is 1.5 GB ([developer.android.com/studio](https://developer.android.com/studio)).
+- To run Studio with the emulator: macOS 12 or later, an Apple M1 chip or newer (or a 6th generation Intel Core), 16 GB of RAM, and 16 GB of free disk space. Google adds: «You might need up to 6GB of additional storage for each additional AVD created» (an AVD is one virtual phone) ([install page](https://developer.android.com/studio/install)).
+- Time: Google gives no figure for the download or the setup. It says the emulator «might take a minute or so to launch for the first time» ([emulator page](https://developer.android.com/studio/run/emulator)).
+
+Steps:
+
+1. On [developer.android.com/studio](https://developer.android.com/studio), download the file for your Mac. For an Apple-silicon Mac (M1, M2, M3, M4) it is the one labelled **Mac (64-bit, ARM)**, `android-studio-…-mac_arm.dmg`. The plain **Mac (64-bit)** file is for Intel Macs. Both are 1.5 GB, so check the label.
+2. Open the `.dmg` and drag Android Studio into Applications. On first launch, accept the setup wizard's standard install; it downloads the Android SDK and the emulator.
+3. On the welcome screen, choose **More Actions › Virtual Device Manager**, then create a virtual device: pick a phone profile (for example Pixel 6), then a system image (Android 8.0 or later; a recent one is best), then **Finish** ([Google's steps](https://developer.android.com/studio/run/managing-avds)). On an Apple-silicon Mac, pick an image whose ABI is **arm64-v8a**. If the image shows a download icon, click it, accept the licence and wait for it to finish.
+4. Start the virtual device and wait for its home screen.
+5. Download `shake-light-v0.1.0-debug.apk` from [the release](https://github.com/Grafica-Group/shake-light/releases/tag/v0.1.0) on the Mac and drag the file onto the emulator window to install it.
+6. Open **Shake Light** in the emulator.
+
+What you will see: the emulator has no flashlight. The screen says **This phone has no flashlight**, and the **Turn the flashlight on** button is greyed out. That is expected, not a fault. You can try **Start shake detection**, the notification and its **Stop** button, the sensitivity choices, and switching the pocket guard on and off.
+
+The shake itself cannot be tested on the emulator. Its **Extended controls** (the **⋯** button beside it) have a **Virtual sensors** page whose **Move** sliders change the accelerometer readings, and a **Proximity** slider under **Additional sensors** ([Google's page](https://developer.android.com/studio/run/emulator-extended-controls)). Sliders make slow movements, not two firm strokes in under a second. And even a detected shake would show nothing, because there is no flash to turn on and the app gives no other sign. Whether a shake works can only be checked on a real phone.
+
 ## What it does
 
 1. Tap **Start shake detection**. On Android 13 and later, the app asks for permission to show its notification each time detection starts, until the permission is granted.
@@ -140,4 +188,4 @@ None of this has been done; the account, the money and the signing key belong to
 
 ## Licence
 
-A portfolio piece by Grafica Group. The source is private, all rights reserved; it is shown on request.
+A portfolio piece by Grafica Group. The source is public to read; all rights reserved. No open-source licence is granted.
