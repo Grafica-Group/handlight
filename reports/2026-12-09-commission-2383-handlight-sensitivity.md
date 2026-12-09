@@ -4,7 +4,7 @@ From 09/12/2026 16:09 to 16:38 CST. Claude Code headless in `~/proyectos/shake-l
 
 | | |
 |---|---|
-| **Outcome** | **DONE AND PROVED ON THE EMULATOR, RELEASED. NOT INSTALLED: the phone is not reachable. The note is written and not sent.** |
+| **Outcome** | **DONE AND PROVED ON THE EMULATOR, RELEASED, WITH ONE CRITERION SHORT: only the 1.6 g floor derives from C2379's measured magnitudes; the other three thresholds are C2278's simulation. NOT INSTALLED: the phone is not reachable. The note is written and not sent.** |
 | **Luis's act** | **Send the tester note** (`reports/2026-12-09-commission-2383-tester-note.txt`, open in Chrome). For his own Honor: v0.1.3 does not install over v0.1.2 (different debug signer), so uninstall Handlight first. |
 | **Steps** | Low 3.2 g · Medium 2.6 g · **High 2.0 g, the new default** · **Very high 1.6 g, new**. Stored by name in SharedPreferences, as before. |
 | **Commits, CI** | `e20a63b` feature and `6845dd6` screenshots (branch `c2383-sensitivity`, run 48418114655, green), fast-forwarded to `main`; `6530bda` CI fix. **Run #20, [48420709428](https://github.com/Grafica-Group/handlight/actions/runs/48420709428), all four jobs success**, `gh run watch --exit-status` exit 0. Run #19 on `6845dd6` failed; see below. |
@@ -90,7 +90,22 @@ Verdicts are the torch's on and off events in `dumpsys media.camera`, as in C237
   - `stroke 1: 1.80 g, threshold 1.6 g`;
   - every stroke and peak read as 1.8 or 3.2 g, as injected.
   
-  So the 1.8 g nothing at Low and at High was a 1.8 g that arrived, not one that was lost.
+  The script's own peak check would pass on the Very high case alone, so I read the saved `handlight-log.txt` of run #20 in windows, one per case:
+
+  ```
+  default High, after the last 3.2 g stroke, before «settings: sensitivity LOW»:
+    peak of the last second: 1.80 g   (twice; no stroke, no shake line)
+  Low, from «settings: sensitivity LOW (3.2 g)» to «VERY_HIGH»:
+    peak of the last second: 1.80 g   (twice; no stroke, no shake line)
+  Very high, from «settings: sensitivity VERY_HIGH (1.6 g)»:
+    stroke 1: 1.80 g, threshold 1.6 g
+    stroke 2: 1.80 g, threshold 1.6 g
+    shake: stroke 1.80 g completed it; torch on requested, accepted true
+    torch state: on
+    ... then the same for torch off, and «torch state: off»
+  ```
+
+  So at High and at Low the 1.8 g arrived and was ignored; it was not lost.
 - **How the no-persistence build is made.** It is built in the same job: a Python patch replaces `setSensitivity`'s write with an in-memory update. The patch refuses to run if the line is absent. Tested on the Mac: it applies once with exit 0, and exits 1 on an already-patched file.
 
 ## Run #19, a failure that was not the feature
@@ -136,9 +151,10 @@ Verdicts are the torch's on and off events in `dumpsys media.camera`, as in C237
 3. **The simulator's shake model cannot dip below 1 g.** So it judges a low threshold's re-arm more harshly than a real hand would, and I cannot say whether Very high's 64 % at 25 Hz is the model or the step. I recorded it; I did not resolve it.
 4. **My first harness to test `dump()` broke on shell quoting**, exit 127 with sed errors, not on the script. A green from it would have meant nothing; the python3 extraction replaced it.
 5. **The first draft of this report named the feature commit `40b4c2e`, a hash I had never read.** `git log` before sealing showed `e20a63b`; corrected.
+6. **The scenario's logcat check does not discriminate the nothing cases.** Its «a peak of 1.7 to 1.9 g» test is met by the Very high case alone, and its «torch on requested» test by the 3.2 g cases. If the Low and High injections had been lost, it would print the same. The first sealed version of this report claimed they arrived on that check. A review caught it, and the per-case windows above replace it. The script itself is not yet changed.
 
 Filed: PARA none · Drive none · Asana none · claude.ai none · gestion: a pointer in `gestion/inbox/`
 
 PARA: none — the deposit is this project's own report in shake-light/reports/; gestion holds only the pointer
 
-Deposit bytes above this line: 11180 · sha256 above this line: ab4df123a6fc3f4a65041ba7c3743c758f3a77904c636e1f7e0a3e0818ac3a5b
+Deposit bytes above this line: 12507 · sha256 above this line: 8858ecca2e1ef2fc3bfbf9bb0478a33dc36efe690cf1f784023f27ac868e9198
