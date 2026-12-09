@@ -1,0 +1,116 @@
+# CI run 48414306097, job 148698050482 (shake), lines extracted from `gh run view --log` (Commission 2379)
+V2 Signer: certificate SHA-256 digest: c2b9e5d13800b3ef1df2730987316d674e78d84ffdf789464f4df51f783b8903
+V2 Signer: certificate SHA-256 digest: 684f48ca15b7cd49204875401480e3577ad868f52c0044c2d977f57b0eef949a
+flash: Has a flash unit: true
+proximity at the emulator's default: proximity = 1
+    versionName=0.1.1
+shake: 4 strokes of 3.2 g (lateral 29.81 m/s2) in 0.97 s
+case v0.1.1 default proximity: shake of 3.2 g -> torch on events +1, off events +0
+shake: 4 strokes of 3.2 g (lateral 29.81 m/s2) in 0.96 s
+case v0.1.1 default proximity, second shake: shake of 3.2 g -> torch on events +0, off events +1
+premise at the default proximity: v0.1.1 torch on events +1 (recorded, no verdict)
+shake: 4 strokes of 3.2 g (lateral 29.81 m/s2) in 0.96 s
+case v0.1.1 proximity far (control): shake of 3.2 g -> torch on events +1, off events +0
+ok   v0.1.1 far, first shake turns the torch on: on +1, off +0 as expected
+shake: 4 strokes of 3.2 g (lateral 29.81 m/s2) in 0.97 s
+case v0.1.1 proximity far (control): shake of 3.2 g -> torch on events +0, off events +1
+ok   v0.1.1 far, second shake turns it off: on +0, off +1 as expected
+shake: 4 strokes of 3.2 g (lateral 29.81 m/s2) in 0.96 s
+case v0.1.1 proximity 0 (the red): shake of 3.2 g -> torch on events +0, off events +0
+ok   v0.1.1 proximity 0, no torch: on +0, off +0 as expected
+shake: 4 strokes of 3.2 g (lateral 29.81 m/s2) in 0.96 s
+case v0.1.1 proximity 0 (the red): shake of 3.2 g -> torch on events +0, off events +0
+ok   v0.1.1 proximity 0, still no torch: on +0, off +0 as expected
+    versionName=0.1.2
+shake: 4 strokes of 3.2 g (lateral 29.81 m/s2) in 0.96 s
+case v0.1.2 proximity 0 (the green): shake of 3.2 g -> torch on events +1, off events +0
+ok   v0.1.2 proximity 0, torch on: on +1, off +0 as expected
+shake: 4 strokes of 3.2 g (lateral 29.81 m/s2) in 0.96 s
+case v0.1.2 proximity 0 (the green): shake of 3.2 g -> torch on events +0, off events +1
+ok   v0.1.2 proximity 0, torch off: on +0, off +1 as expected
+shake: 4 strokes of 2.2 g (lateral 19.22 m/s2) in 0.96 s
+case v0.1.2 below threshold: shake of 2.2 g -> torch on events +0, off events +0
+ok   v0.1.2 a 2.2 g shake toggles nothing: on +0, off +0 as expected
+shake: 4 strokes of 3.2 g (lateral 29.81 m/s2) in 0.96 s
+case v0.1.2 trusted sensor, covered: shake of 3.2 g -> torch on events +0, off events +0
+ok   v0.1.2 pocket guard blocks a covered shake: on +0, off +0 as expected
+shake: 4 strokes of 3.2 g (lateral 29.81 m/s2) in 0.96 s
+case v0.1.2 trusted sensor, uncovered: shake of 3.2 g -> torch on events +1, off events +0
+ok   v0.1.2 uncovered again, torch on: on +1, off +0 as expected
+shake: 4 strokes of 3.2 g (lateral 29.81 m/s2) in 0.96 s
+case v0.1.2 trusted sensor, uncovered: shake of 3.2 g -> torch on events +0, off events +1
+ok   v0.1.2 uncovered again, torch off: on +0, off +1 as expected
+screen: mWakefulness=Asleep
+shake: 4 strokes of 3.2 g (lateral 29.81 m/s2) in 0.96 s
+case v0.1.2 screen off: shake of 3.2 g -> torch on events +1, off events +0
+ok   v0.1.2 screen off, torch on: on +1, off +0 as expected
+shake: 4 strokes of 3.2 g (lateral 29.81 m/s2) in 0.96 s
+case v0.1.2 screen off: shake of 3.2 g -> torch on events +0, off events +1
+ok   v0.1.2 screen off, torch off: on +0, off +1 as expected
+12-09 21:57:47.825  4800  4800 I Handlight: create: accelerometer Goldfish 3-axis Accelerometer by The Android Open Source Project, max 39.30, resolution 0.00; proximity Goldfish Proximity sensor by The Android Open Source Project, max 1.00, resolution 1.00; flash true
+12-09 21:57:47.826  4800  4800 I Handlight: settings: sensitivity MEDIUM (2.6 g), pocket guard true
+12-09 21:57:47.827  4800  4800 I Handlight: pocket guard: proximity registered, its first reading decides trust
+12-09 21:57:47.828  4800  4800 I Handlight: torch state: off
+12-09 21:57:47.828  4800  4800 I Handlight: proximity: 0.00 cm of max 1.00, near true, trust DISTRUSTED (decided by this first reading), blocking false
+12-09 21:57:47.838  4800  4800 I Handlight: start: foreground service on
+12-09 21:57:47.839  4800  4800 I Handlight: sampling: NORMAL, 20000 us (battery 100 %, saver false, plugged true)
+12-09 21:57:50.874  4800  4800 I Handlight: stroke 1: 3.20 g, threshold 2.6 g
+12-09 21:57:50.894  4800  4800 I Handlight: peak of the last second: 3.20 g
+12-09 21:57:51.114  4800  4800 I Handlight: stroke 2: 3.20 g, threshold 2.6 g
+12-09 21:57:51.355  4800  4800 I Handlight: shake: stroke 3.20 g completed it; torch on requested, accepted true
+12-09 21:57:51.356  4800  4800 I Handlight: torch state: on
+12-09 21:57:51.894  4800  4800 I Handlight: peak of the last second: 3.20 g
+12-09 21:57:55.954  4800  4800 I Handlight: stroke 1: 3.20 g, threshold 2.6 g
+12-09 21:57:56.194  4800  4800 I Handlight: stroke 2: 3.20 g, threshold 2.6 g
+12-09 21:57:56.435  4800  4800 I Handlight: shake: stroke 3.20 g completed it; torch off requested, accepted true
+12-09 21:57:56.435  4800  4800 I Handlight: torch state: off
+12-09 21:57:56.894  4800  4800 I Handlight: peak of the last second: 3.20 g
+12-09 21:58:01.894  4800  4800 I Handlight: peak of the last second: 2.20 g
+12-09 21:58:08.041  4800  4800 I Handlight: destroy: detection stops
+12-09 21:58:12.100  4800  4800 I Handlight: create: accelerometer Goldfish 3-axis Accelerometer by The Android Open Source Project, max 39.30, resolution 0.00; proximity Goldfish Proximity sensor by The Android Open Source Project, max 1.00, resolution 1.00; flash true
+12-09 21:58:12.100  4800  4800 I Handlight: settings: sensitivity MEDIUM (2.6 g), pocket guard true
+12-09 21:58:12.102  4800  4800 I Handlight: pocket guard: proximity registered, its first reading decides trust
+12-09 21:58:12.103  4800  4800 I Handlight: torch state: off
+12-09 21:58:12.103  4800  4800 I Handlight: proximity: 5.00 cm of max 1.00, near false, trust TRUSTED (decided by this first reading), blocking false
+12-09 21:58:12.106  4800  4800 I Handlight: start: foreground service on
+12-09 21:58:12.106  4800  4800 I Handlight: sampling: NORMAL, 20000 us (battery 100 %, saver false, plugged true)
+12-09 21:58:15.121  4800  4800 I Handlight: proximity: 0.00 cm of max 1.00, near true, trust TRUSTED, blocking true
+12-09 21:58:15.140  4800  4800 I Handlight: accelerometer: discarded, the pocket guard reads near
+12-09 21:58:21.183  4800  4800 I Handlight: proximity: 5.00 cm of max 1.00, near false, trust TRUSTED, blocking false
+12-09 21:58:21.200  4800  4800 I Handlight: accelerometer: read again, the pocket guard reads far
+12-09 21:58:22.240  4800  4800 I Handlight: stroke 1: 3.20 g, threshold 2.6 g
+12-09 21:58:22.480  4800  4800 I Handlight: stroke 2: 3.20 g, threshold 2.6 g
+12-09 21:58:22.722  4800  4800 I Handlight: shake: stroke 3.20 g completed it; torch on requested, accepted true
+12-09 21:58:22.722  4800  4800 I Handlight: torch state: on
+12-09 21:58:23.201  4800  4800 I Handlight: peak of the last second: 3.20 g
+12-09 21:58:27.280  4800  4800 I Handlight: stroke 1: 3.20 g, threshold 2.6 g
+12-09 21:58:27.520  4800  4800 I Handlight: stroke 2: 3.20 g, threshold 2.6 g
+12-09 21:58:27.762  4800  4800 I Handlight: shake: stroke 3.20 g completed it; torch off requested, accepted true
+12-09 21:58:27.762  4800  4800 I Handlight: torch state: off
+12-09 21:58:28.200  4800  4800 I Handlight: peak of the last second: 3.20 g
+12-09 21:58:32.863  4800  4800 I Handlight: screen: android.intent.action.SCREEN_OFF
+12-09 21:58:35.381  4800  4800 I Handlight: stroke 1: 3.20 g, threshold 2.6 g
+12-09 21:58:35.620  4800  4800 I Handlight: stroke 2: 3.20 g, threshold 2.6 g
+12-09 21:58:35.861  4800  4800 I Handlight: shake: stroke 3.20 g completed it; torch on requested, accepted true
+12-09 21:58:35.862  4800  4800 I Handlight: torch state: on
+12-09 21:58:36.200  4800  4800 I Handlight: peak of the last second: 3.20 g
+12-09 21:58:37.200  4800  4800 I Handlight: peak of the last second: 3.20 g
+12-09 21:58:40.400  4800  4800 I Handlight: stroke 1: 3.20 g, threshold 2.6 g
+12-09 21:58:40.640  4800  4800 I Handlight: stroke 2: 3.20 g, threshold 2.6 g
+12-09 21:58:40.881  4800  4800 I Handlight: shake: stroke 3.20 g completed it; torch off requested, accepted true
+12-09 21:58:40.882  4800  4800 I Handlight: torch state: off
+12-09 21:58:41.200  4800  4800 I Handlight: peak of the last second: 3.20 g
+12-09 21:58:42.200  4800  4800 I Handlight: peak of the last second: 3.20 g
+12-09 21:58:45.466  4800  4800 I Handlight: screen: android.intent.action.SCREEN_ON
+12-09 21:58:47.616  4800  4800 I Handlight: destroy: detection stops
+ok   the log has proximity 0 distrusted at the first reading
+ok   the log has a far first reading trusted
+ok   the log has a covered shake discarded
+ok   the log has a shake asking for the torch on
+ok   the log has a shake asking for the torch off
+ok   the log has the system's torch callback reporting on
+ok   the log has the screen going off while detecting
+stroke magnitudes read by the app: [3.2]
+peak magnitudes read by the app: [2.2, 3.2]
+ok   the injected magnitudes arrived as injected
+shake scenario passed
