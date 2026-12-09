@@ -13,10 +13,7 @@ adb shell getprop ro.build.fingerprint
 # The control at the end of this script provokes the dialog with the setting off, and fails if it is hidden.
 adb shell settings put global hide_error_dialogs 1
 
-./gradlew --no-daemon connectedDebugAndroidTest
-./gradlew --no-daemon installDebug
 mkdir -p screenshots
-adb shell pm grant $pkg android.permission.POST_NOTIFICATIONS
 shot() { # name
   sleep 3
   adb exec-out screencap -p > "screenshots/$1.png"
@@ -44,11 +41,36 @@ tap() { # text: retries the dump until the node is on screen, and fails loudly w
   fi
   adb shell input tap $xy
 }
+# The setting stops new dialogs only. The runner hands over after boot completes, so an app that went
+# unresponsive during boot can already have one on screen (run 48334665771: the setting was applied first
+# and «Pixel Launcher isn't responding» still sat over the README screenshots). Sweep: log, dismiss, verify.
+sweep() { # label
+  echo "sweep $1: ANR windows and am_anr events"
+  adb shell dumpsys window windows | grep "Application Not Responding" || echo "sweep $1: no ANR window"
+  adb logcat -d -b events | grep am_anr || echo "sweep $1: no am_anr event"
+  for i in 1 2 3; do
+    adb shell dumpsys window windows | grep -q "Application Not Responding" || return 0
+    echo "sweep $1: a dialog is on screen, closing it"
+    tap "Close app"
+    sleep 3
+  done
+  if adb shell dumpsys window windows | grep -q "Application Not Responding"; then
+    echo "sweep $1: an ANR dialog is still on screen after three closes"
+    adb exec-out screencap -p > screenshots/failure.png
+    exit 1
+  fi
+}
+sweep start
+
+./gradlew --no-daemon connectedDebugAndroidTest
+./gradlew --no-daemon installDebug
+adb shell pm grant $pkg android.permission.POST_NOTIFICATIONS
 # After the test run the screen may have slept or locked (CI run 48311311904): wake it and keep it on.
 adb shell settings put system screen_off_timeout 1800000
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell settings put system font_scale 1.0
+sweep screenshots
 
 adb shell cmd uimode night yes
 launch; shot dark
