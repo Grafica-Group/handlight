@@ -1,0 +1,19 @@
+Handlight v0.1.3: note for testers (Commission 2383). Not sent; Luis sends it.
+
+--- English ---
+
+Handlight turns your Android phone's flashlight on or off when you shake it. Please try the test version:
+https://github.com/Grafica-Group/handlight/releases/tag/v0.1.3
+
+Uninstall any earlier Handlight first. On the phone, tap handlight-v0.1.3-debug.apk under Assets. When Android blocks it, tap Settings, allow this source, then Install.
+
+Please tell me: phone model, Android version, which Sensitivity step worked, and whether shaking worked with the screen on and with it off.
+
+--- Español ---
+
+Handlight enciende o apaga la linterna de tu Android al agitarlo. Prueba la versión de prueba:
+https://github.com/Grafica-Group/handlight/releases/tag/v0.1.3
+
+Primero desinstala cualquier Handlight anterior. En el teléfono, toca handlight-v0.1.3-debug.apk en Assets. Si Android lo bloquea, toca Ajustes, permite esta fuente y luego Instalar.
+
+Cuéntame: modelo del teléfono, versión de Android, qué nivel de Sensitivity funcionó, y si agitarlo funcionó con la pantalla encendida y apagada.
