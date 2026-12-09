@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Reads an APK with aapt2 and checks its package, target SDK, min SDK and that it is debug-signed
+# and debuggable. Usage: ci/assert-apk.sh APK PACKAGE TARGET_SDK MIN_SDK
+# Exit 0 when every field matches, 1 when one does not, 2 on usage or a missing tool.
+set -u
+apk=${1:?apk}; pkg=${2:?package}; target=${3:?target}; min=${4:?min}
+[ -f "$apk" ] || { echo "no such APK: $apk"; exit 2; }
+bt=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
+aapt2="$bt/aapt2"; apksigner="$bt/apksigner"
+[ -x "$aapt2" ] || { echo "aapt2 not found under $ANDROID_HOME/build-tools"; exit 2; }
+badging=$("$aapt2" dump badging "$apk") || { echo "aapt2 could not read $apk"; exit 2; }
+fail=0
+check() { # name expected actual
+  if [ "$2" = "$3" ]; then echo "ok   $1 = $3"; else echo "FAIL $1: expected $2, read $3"; fail=1; fi
+}
+check package "$pkg" "$(printf '%s\n' "$badging" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
+check targetSdkVersion "$target" "$(printf '%s\n' "$badging" | sed -n "s/^targetSdkVersion:'\([^']*\)'.*/\1/p")"
+check minSdkVersion "$min" "$(printf '%s\n' "$badging" | sed -n "s/^minSdkVersion:'\([^']*\)'.*/\1/p")"
+check debuggable yes "$(printf '%s\n' "$badging" | grep -q "^application-debuggable" && echo yes || echo no)"
+cert=$("$apksigner" verify --print-certs "$apk" 2>&1)
+check signer "CN=Android Debug, O=Android, C=US" "$(printf '%s\n' "$cert" | sed -n 's/^Signer #1 certificate DN: //p')"
+exit $fail

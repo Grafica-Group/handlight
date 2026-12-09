@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Runs inside the emulator: instrumented tests, then screenshots of the real app for the README.
+# The CI emulator has no flashlight, so the torch button shows disabled with its explanation.
+set -eux
+./gradlew --no-daemon connectedDebugAndroidTest
+./gradlew --no-daemon installDebug
+mkdir -p screenshots
+pkg=group.grafica.shakelight
+adb shell pm grant $pkg android.permission.POST_NOTIFICATIONS
+shot() { # name
+  sleep 3
+  adb exec-out screencap -p > "screenshots/$1.png"
+}
+launch() {
+  adb shell am force-stop $pkg
+  adb shell am start -W -n $pkg/.ui.MainActivity
+}
+tap() { # text
+  adb shell uiautomator dump /sdcard/ui.xml
+  adb pull /sdcard/ui.xml ui.xml
+  adb shell input tap $(python3 ci/tap.py ui.xml "$1")
+}
+adb shell settings put system font_scale 1.0
+
+adb shell cmd uimode night yes
+launch; shot dark
+adb shell cmd uimode night no
+launch; shot light
+
+adb shell cmd uimode night yes
+launch
+tap "Start shake detection"
+shot dark-detecting
+adb shell cmd statusbar expand-notifications
+shot notification
+adb shell cmd statusbar collapse
+tap "Stop shake detection"
+
+# The checklist's "content does not break" item, at Android's largest font scale.
+adb shell settings put system font_scale 2.0
+launch; shot dark-font-200
+adb shell settings put system font_scale 1.0
+ls -l screenshots
