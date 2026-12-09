@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Plan row** | 15.4, `plans/10-growth.md` · sent by PM 12.09.06 · from C2290's pointer: «Attempts 1 and 2 lost the emulator job to system dialogs» |
-| **Session** | 09/12/2026 09:14 to 09:41 CST · Claude Code headless, `~/proyectos/shake-light`, Opus 5.5, the Mac's plan login · Browser: none |
+| **Session** | 09/12/2026 09:14 to 09:43 CST · Claude Code headless, `~/proyectos/shake-light`, Opus 5.5, the Mac's plan login · Browser: none |
 | **Repository** | `Grafica-Group/shake-light` · fix commits `7259c8e`, `b3ea0e3`, `5ecf42b` · only `ci/emulator.sh` changed; nothing in `app/`, the workflow unchanged |
 | **Sent, paid, signed** | Nothing. No release, tag or licence change. Three CI runs used of three. |
 
@@ -27,7 +27,7 @@ The fix prevents new dialogs and clears one that is already showing. It needs bo
    - `core/java/android/provider/Settings.java` line 16687: the key is `hide_error_dialogs`.
 2. **Dismiss what predates it:** a `sweep` runs at the start and again before the first screenshot. It prints the setting, any «Application Not Responding» window (`dumpsys window windows`) and any `am_anr` event. It closes a dialog with the same uiautomator dump and `tap "Close app"` that failed, then fails the job if a dialog is still there.
 3. **Ruled out:**
-   - Waiting for boot and launcher idle: the runner already waits for `sys.boot_completed`, and the dialogs came after that.
+   - Waiting for boot and launcher idle: the runner already polls `sys.boot_completed`. A wait does not close a dialog already up, and it does not stop an ANR under the later test load; attempts 1 and 2 were caught at the tap after the tests.
    - Retrying the failing step only: a retry finds the same dialog, which stays until someone closes it.
 
 ## 3. Red and green
@@ -48,9 +48,10 @@ In run 48337945495, both halves of the control ran in the same job:
 
 ## 4. What this does not prove
 
-1. **Why run 48334665771 still showed the dialog.** I think the launcher hung during boot, before the script set the setting. That is unproven: no later run had a natural ANR, so the start sweep never caught one. The next run that does will print which case it was.
-2. **Load.** The dialogs are intermittent. Run 2 of 3 and run 3 of 3 had no natural ANR, so the protection in the wild rests on the provoked control, not on a lucky run.
-3. **Artefact.** The `screenshots` artefact now also holds `control-red.png`. Anyone copying README images from it must leave that one out.
+1. **Why run 48334665771 still showed the dialog.** I think the launcher hung between `sys.boot_completed` and the script's first line, before the setting was applied. That is unproven: no later run had a natural ANR, so the start sweep never caught one. The next run that does will print which case it was.
+2. **The sweep's close path** never fired on a natural dialog in these runs. The same `tap "Close app"` and window-gone check did run in the control's red half, on the provoked dialog.
+3. **Load.** The dialogs are intermittent. Run 2 of 3 and run 3 of 3 had no natural ANR, so the protection in the wild rests on the provoked control, not on a lucky run.
+4. **Artefact.** The `screenshots` artefact now also holds `control-red.png`. Anyone copying README images from it must leave that one out.
 
 ## 5. For Luis
 
@@ -59,4 +60,4 @@ Nothing to decide. The emulator job now carries its own red for this case, as it
 Method failure: my first version assumed that a setting which stops new dialogs also covered one already showing, and never checked the screen when the script started; run 1 of 3 went on learning that. My control's centre-screen second tap was placed without checking where the dialog draws, though run 1's screenshot already showed «Close app» at y≈1170 to 1300. The first tap blocked 30 s until the ANR, the second closed the dialog, and run 2 of 3 failed on my instrument, not on the fix. My first log download exited 1 on terminal escape sequences and had to be repeated.
 PARA: none — the deposit is this project's own report in shake-light/reports/; gestion holds only the pointer
 
-Deposit bytes above this line: 6224 · sha256 above this line: 4acfde6ce15e21ce46535b64a819ff1e88f0c8e8f73fe3ee7d518dde7b077a03
+Deposit bytes above this line: 6569 · sha256 above this line: e640cd48459f18322f365409c3d531419e4b8b33a01652c0dde3d8458c9fdae7
