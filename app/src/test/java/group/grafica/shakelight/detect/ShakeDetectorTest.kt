@@ -8,7 +8,7 @@ import kotlin.math.sin
 
 /**
  * Feeds synthetic accelerometer streams to the detector. Every expected count here was first
- * computed by a Python mirror of the same algorithm (recorded in the commission report).
+ * computed by tools/simulate_detector.py, a Python mirror of the same algorithm.
  */
 class ShakeDetectorTest {
 
@@ -70,12 +70,6 @@ class ShakeDetectorTest {
     @Test
     fun aSingleJoltDoesNotTrigger() {
         assertEquals(0, count(Sensitivity.MEDIUM, strokes(listOf(200), 5f)))
-    }
-
-    // PLANTED RED (Commission 2278): false on purpose, to prove CI fails on a detector test. Reverted next commit.
-    @Test
-    fun plantedRedASingleJoltTriggers() {
-        assertEquals(1, count(Sensitivity.MEDIUM, strokes(listOf(200), 5f)))
     }
 
     @Test

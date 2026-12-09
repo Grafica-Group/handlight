@@ -35,6 +35,7 @@ class PaletteContrastTest {
         assertAtLeast("button label on primary", ON_PRIMARY, PRIMARY, 4.5)
         assertAtLeast("primary on background", PRIMARY, BACKGROUND, 4.5)
         assertAtLeast("outline on background", OUTLINE, BACKGROUND, 3.0)
+        assertAtLeast("outline on surface", OUTLINE, SURFACE, 3.0)
     }
 
     @Test
@@ -46,5 +47,6 @@ class PaletteContrastTest {
         assertAtLeast("button label on primary", ON_PRIMARY, PRIMARY, 4.5)
         assertAtLeast("primary on background", PRIMARY, BACKGROUND, 4.5)
         assertAtLeast("outline on background", OUTLINE, BACKGROUND, 3.0)
+        assertAtLeast("outline on surface", OUTLINE, SURFACE, 3.0)
     }
 }

@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "group.grafica.shakelight"
-    // Compose 1.13 needs the Android 17 minor SDK 37.1 or later (checkDebugAarMetadata, CI run 1).
+    // Compose 1.13 needs the Android 17 minor SDK 37.1 or later (checkDebugAarMetadata, CI run 1);
+    // 37.2 is the newest stable minor, the one AGP's error recommended. A local build needs platforms;android-37.2.
     compileSdk {
         version = release(37) {
             minorApiLevel = 2

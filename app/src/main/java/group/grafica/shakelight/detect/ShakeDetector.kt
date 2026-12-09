@@ -14,9 +14,10 @@ import kotlin.math.sqrt
  * The magnitude includes gravity, so the phone's orientation does not matter: at rest it reads 1 g
  * whichever way it faces.
  *
- * The parameters were chosen by simulating sinusoidal shakes of 3 to 6 Hz at random phases: at 50 Hz
- * sampling every sensitivity caught 100 %, at 25 Hz 93 % to 99 %, and at 15 Hz only 56 % to 76 %,
- * which is why the saver mode samples at 25 Hz and not lower.
+ * The parameters were chosen with tools/simulate_detector.py, which feeds sinusoidal shakes of 3 to
+ * 6 Hz at random phases to a Python mirror of this class: at 50 Hz sampling every sensitivity caught
+ * 100 %, at 25 Hz 92 % to 100 %, and at 15 Hz only 46 % to 75 %, which is why the saver mode samples
+ * at 25 Hz and not lower.
  */
 class ShakeDetector(
     var sensitivity: Sensitivity = Sensitivity.DEFAULT,
