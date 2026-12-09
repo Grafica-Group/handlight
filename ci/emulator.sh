@@ -45,7 +45,7 @@ tap() { # text: retries the dump until the node is on screen, and fails loudly w
 # unresponsive during boot can already have one on screen (run 48334665771: the setting was applied first
 # and «Pixel Launcher isn't responding» still sat over the README screenshots). Sweep: log, dismiss, verify.
 sweep() { # label
-  echo "sweep $1: ANR windows and am_anr events"
+  echo "sweep $1: hide_error_dialogs=$(adb shell settings get global hide_error_dialogs | tr -d '\r'); ANR windows and am_anr events"
   adb shell dumpsys window windows | grep "Application Not Responding" || echo "sweep $1: no ANR window"
   adb logcat -d -b events | grep am_anr || echo "sweep $1: no am_anr event"
   for i in 1 2 3; do
@@ -103,14 +103,16 @@ anr_window() { adb shell dumpsys window windows | grep -q "Application Not Respo
 freeze() { # pid: SIGSTOP as the app's own uid (debug build), root as the fallback
   adb shell run-as $pkg kill -STOP "$1" || adb shell su 0 kill -STOP "$1"
 }
-provoke() { # freezes a fresh launch and touches it; prints the pid
+provoke() { # freezes a fresh launch and touches it once; prints the pid
   launch >&2
   sleep 2
   local pid; pid=$(adb shell pidof $pkg | tr -d '\r')
   freeze "$pid" >&2
-  adb shell input tap 540 1200 >&2
-  sleep 1
-  adb shell input tap 540 1200 >&2
+  # One tap, on the title, above where the dialog draws: the injection blocks until the ANR is declared
+  # (30 s in run 48336084979), and a second tap at the centre landed on «Close app» and killed the app.
+  date +%T >&2
+  adb shell input tap 540 300 >&2
+  date +%T >&2
   echo "$pid"
 }
 
@@ -127,8 +129,20 @@ if [ -z "$seen" ]; then
   adb exec-out screencap -p > screenshots/control-red-missing.png
   exit 1
 fi
-tap "Close app"   # read with the same dump that failed attempts 1 and 2; dies loudly if the dialog is not there
-echo "control red ok: the dialog appeared with the setting off, and «Close app» was on screen"
+sleep 3
+adb shell uiautomator dump /sdcard/ui.xml
+adb pull /sdcard/ui.xml ui.xml
+texts
+if ! texts | grep -q "isn't responding"; then
+  echo "control failed: the ANR window exists but the dump that failed attempts 1 and 2 shows no «isn't responding»"
+  adb exec-out screencap -p > screenshots/control-red-missing.png
+  exit 1
+fi
+adb exec-out screencap -p > screenshots/control-red.png
+tap "Close app"
+sleep 3
+if anr_window; then echo "control failed: the provoked dialog did not close"; exit 1; fi
+echo "control red ok: with the setting off the dialog appeared, was read by the dump, and was closed"
 
 adb shell settings put global hide_error_dialogs 1
 pid=$(provoke)
@@ -154,5 +168,5 @@ texts
 if texts | grep -q "isn't responding"; then
   echo "control failed: an «isn't responding» text is on screen with the setting on"; exit 1
 fi
-adb logcat -d -b events | grep "am_anr.*$pkg"
+adb logcat -d -b events | grep "am_anr.*$pid,$pkg"   # this pid's ANR, not the red half's
 echo "control green ok: the system logged the ANR, killed pid $pid and showed no dialog"
