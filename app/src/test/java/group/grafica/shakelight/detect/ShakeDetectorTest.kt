@@ -117,6 +117,38 @@ class ShakeDetectorTest {
     }
 
     @Test
+    fun veryHighCatchesA18gShakeThatHighAndLowIgnore() {
+        val gentle = strokes(listOf(100, 260, 420), 1.8f)
+        assertEquals(1, count(Sensitivity.VERY_HIGH, gentle))
+        assertEquals(0, count(Sensitivity.HIGH, gentle))
+        assertEquals(0, count(Sensitivity.LOW, gentle))
+        assertEquals(0, count(Sensitivity.VERY_HIGH, strokes(listOf(100, 260, 420), 1.4f)))
+    }
+
+    @Test
+    fun veryHighStaysQuietAtRestAndOnATilt() {
+        val rest = (0 until 500).map { i ->
+            Sample(
+                i * 20_000_000L,
+                (0.3 * sin(i * 1.7)).toFloat(),
+                (0.3 * sin(i * 2.3)).toFloat(),
+                (g + 0.3 * sin(i * 3.1)).toFloat(),
+            )
+        }
+        val tilt = (0 until 500).map { i ->
+            Sample(i * 20_000_000L, (g * sin(i * 0.01)).toFloat(), 0f, (g * cos(i * 0.01)).toFloat())
+        }
+        assertEquals(0, count(Sensitivity.VERY_HIGH, rest))
+        assertEquals(0, count(Sensitivity.VERY_HIGH, tilt))
+    }
+
+    @Test
+    fun theDefaultIsOneStepMoreSensitiveThanMedium() {
+        assertEquals(Sensitivity.HIGH, Sensitivity.DEFAULT)
+        assertEquals(Sensitivity.MEDIUM.ordinal + 1, Sensitivity.DEFAULT.ordinal)
+    }
+
+    @Test
     fun resetForgetsStrokesInProgress() {
         val detector = ShakeDetector(Sensitivity.MEDIUM)
         val samples = strokes(listOf(100, 260, 420), 3.5f)

@@ -202,6 +202,7 @@ private fun Sensitivity.label(): Int = when (this) {
     Sensitivity.LOW -> R.string.sensitivity_low
     Sensitivity.MEDIUM -> R.string.sensitivity_medium
     Sensitivity.HIGH -> R.string.sensitivity_high
+    Sensitivity.VERY_HIGH -> R.string.sensitivity_very_high
 }
 
 @Preview(showBackground = true)

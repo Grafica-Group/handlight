@@ -13,6 +13,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -103,9 +104,11 @@ class ShakeLightScreenTest {
     @Test
     fun sensitivityIsARadioGroup() {
         val state = show()
-        rule.onNodeWithText("High: a light shake is enough").performScrollTo().performClick()
-        rule.onNodeWithText("High: a light shake is enough").assertIsSelected()
-        assertEquals(Sensitivity.HIGH, state().sensitivity)
+        rule.onNodeWithText("High: a light shake (the default)").performScrollTo().assertIsSelected()
+        rule.onNodeWithText("Very high: a gentle shake is enough").performScrollTo().performClick()
+        rule.onNodeWithText("Very high: a gentle shake is enough").assertIsSelected()
+        rule.onNodeWithText("High: a light shake (the default)").assertIsNotSelected()
+        assertEquals(Sensitivity.VERY_HIGH, state().sensitivity)
     }
 
     @Test

@@ -6,7 +6,9 @@ Keep it in step with the Kotlin: same threshold, 3 strokes in 800 ms, rearm belo
 import math, random
 
 G = 9.80665
-SENSITIVITY = {'LOW': 3.2, 'MEDIUM': 2.6, 'HIGH': 2.0}
+SENSITIVITY = {'LOW': 3.2, 'MEDIUM': 2.6, 'HIGH': 2.0, 'VERY_HIGH': 1.6}
+# VERY_HIGH (Commission 2383): the lowest threshold whose re-arm level, 0.7 x 1.6 = 1.12 g, stays above
+# the rest band the Honor VNE-LX3 measured in C2379 (9.74 to 9.89 m/s2, 0.993 to 1.009 g).
 
 
 def detect(samples, th, peaks_req=3, win=0.8, gap=0.07, cool=1.0, rearm_fraction=0.7):
@@ -56,7 +58,7 @@ def test_cases():
     rest = [(i * 0.02, 0.3 * math.sin(i * 1.7), 0.3 * math.sin(i * 2.3), G + 0.3 * math.sin(i * 3.1)) for i in range(500)]
     tilt = [(i * 0.02, G * math.sin(i * 0.01), 0, G * math.cos(i * 0.01)) for i in range(500)]
     ring = [(i * 0.02, 0, 0, G * (5 if i in (10, 11, 13) else 1)) for i in range(100)]
-    m, h, low = SENSITIVITY['MEDIUM'], SENSITIVITY['HIGH'], SENSITIVITY['LOW']
+    m, h, low, vh = SENSITIVITY['MEDIUM'], SENSITIVITY['HIGH'], SENSITIVITY['LOW'], SENSITIVITY['VERY_HIGH']
     cases = [
         ('rest, HIGH', detect(rest, h), 0),
         ('slow tilt, HIGH', detect(tilt, h), 0),
@@ -73,6 +75,12 @@ def test_cases():
         ('2.3 g strokes, MEDIUM', detect(strokes([100, 260, 420], 2.3), m), 0),
         ('3.0 g strokes, LOW', detect(strokes([100, 260, 420], 3.0), low), 0),
         ('3.4 g strokes, LOW', detect(strokes([100, 260, 420], 3.4), low), 1),
+        ('rest, VERY_HIGH', detect(rest, vh), 0),
+        ('slow tilt, VERY_HIGH', detect(tilt, vh), 0),
+        ('1.8 g strokes, VERY_HIGH', detect(strokes([100, 260, 420], 1.8), vh), 1),
+        ('1.8 g strokes, HIGH', detect(strokes([100, 260, 420], 1.8), h), 0),
+        ('1.8 g strokes, LOW', detect(strokes([100, 260, 420], 1.8), low), 0),
+        ('1.4 g strokes, VERY_HIGH', detect(strokes([100, 260, 420], 1.4), vh), 0),
     ]
     bad = 0
     for name, got, want in cases:
