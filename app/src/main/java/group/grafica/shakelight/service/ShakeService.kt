@@ -19,6 +19,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /**
  * Listens to the accelerometer while the screen is off and toggles the torch on a shake.
@@ -58,14 +60,22 @@ class ShakeService : Service(), SensorEventListener {
     private var accelerometer: Sensor? = null
     private var proximity: Sensor? = null
     private val detector = ShakeDetector()
+    private val guard = PocketGuard()
     private var settings = Settings()
-    private var near = false
+    private var discarding = false
+    private var peakSecondStart = 0L
+    private var peakG = 0f
     private var mode: SamplingMode? = null
     private var receiverRegistered = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val powerReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = applySamplingMode()
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON -> Log.i(TAG, "screen: ${intent.action}")
+                else -> applySamplingMode()
+            }
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -77,12 +87,17 @@ class ShakeService : Service(), SensorEventListener {
         settingsStore = SettingsStore.get(this)
         accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         proximity = sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)
+        Log.i(TAG, "create: accelerometer ${describe(accelerometer)}; proximity ${describe(proximity)}; flash ${torch.hasFlash}")
         scope.launch {
             settingsStore.settings.collect {
                 settings = it
                 detector.sensitivity = it.sensitivity
+                Log.i(TAG, "settings: sensitivity ${it.sensitivity} (${it.sensitivity.thresholdG} g), pocket guard ${it.pocketGuard}")
                 updateProximityListener()
             }
+        }
+        scope.launch {
+            torch.isOn.collect { Log.i(TAG, "torch state: ${if (it) "on" else "off"}") }
         }
     }
 
@@ -107,10 +122,13 @@ class ShakeService : Service(), SensorEventListener {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_BATTERY_CHANGED)
                 addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
             }
             ContextCompat.registerReceiver(this, powerReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             receiverRegistered = true
         }
+        Log.i(TAG, "start: foreground service on")
         applySamplingMode()
         mutableRunning.value = true
         // Not sticky: a restart by the system would be a background start, which Android refuses
@@ -128,11 +146,13 @@ class ShakeService : Service(), SensorEventListener {
 
         val next = SamplingPolicy.choose(powerSave, percent, plugged)
         if (next == SamplingMode.STOP) {
+            Log.i(TAG, "sampling: battery $percent %, not charging: stopping")
             stopSelf()
             return
         }
         if (next != mode) {
             mode = next
+            Log.i(TAG, "sampling: $next, ${next.periodMicros} us (battery $percent %, saver $powerSave, plugged $plugged)")
             sensorManager.unregisterListener(this, accelerometer)
             accelerometer?.let { sensorManager.registerListener(this, it, next.periodMicros) }
         }
@@ -141,26 +161,72 @@ class ShakeService : Service(), SensorEventListener {
     private fun updateProximityListener() {
         val sensor = proximity ?: return
         sensorManager.unregisterListener(this, sensor)
-        near = false
+        guard.restart()
+        discarding = false
         if (settings.pocketGuard) {
             sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+            Log.i(TAG, "pocket guard: proximity registered, its first reading decides trust")
+        } else {
+            Log.i(TAG, "pocket guard: off in settings, proximity not read")
         }
     }
 
     override fun onSensorChanged(event: SensorEvent) {
         when (event.sensor.type) {
             Sensor.TYPE_PROXIMITY -> {
-                near = PocketGuard.isNear(event.values[0], event.sensor.maximumRange)
-                if (near) detector.reset()
+                val decided = guard.onReading(event.values[0], event.sensor.maximumRange)
+                Log.i(
+                    TAG,
+                    "proximity: ${fmt(event.values[0])} cm of max ${fmt(event.sensor.maximumRange)}, near ${guard.near}, " +
+                        "trust ${guard.trust}${if (decided) " (decided by this first reading)" else ""}, blocking ${guard.blocking}",
+                )
+                if (guard.blocking) detector.reset()
             }
-            Sensor.TYPE_ACCELEROMETER -> {
-                if (settings.pocketGuard && near) return
-                if (detector.onSample(event.timestamp, event.values[0], event.values[1], event.values[2])) {
-                    torch.toggle()
-                }
-            }
+            Sensor.TYPE_ACCELEROMETER -> onAcceleration(event)
         }
     }
+
+    private fun onAcceleration(event: SensorEvent) {
+        if (settings.pocketGuard && guard.blocking) {
+            if (!discarding) Log.i(TAG, "accelerometer: discarded, the pocket guard reads near")
+            discarding = true
+            return
+        }
+        if (discarding) Log.i(TAG, "accelerometer: read again, the pocket guard reads far")
+        discarding = false
+
+        val before = detector.strokesInWindow
+        val shake = detector.onSample(event.timestamp, event.values[0], event.values[1], event.values[2])
+        val g = detector.lastMagnitudeG
+        logPeak(event.timestamp, g)
+        if (shake) {
+            val target = !torch.isOn.value
+            val ok = torch.set(target)
+            Log.i(TAG, "shake: stroke ${fmt(g)} g completed it; torch ${if (target) "on" else "off"} requested, accepted $ok")
+        } else if (detector.strokesInWindow > before) {
+            Log.i(
+                TAG,
+                "stroke ${detector.strokesInWindow}: ${fmt(g)} g, threshold ${detector.sensitivity.thresholdG} g",
+            )
+        }
+    }
+
+    // The highest magnitude of each second that reached PEAK_LOG_G, so a real shake's size can be read
+    // from the log without logging every sample.
+    private fun logPeak(nanos: Long, g: Float) {
+        if (nanos - peakSecondStart >= 1_000_000_000L) {
+            if (peakG >= PEAK_LOG_G) Log.i(TAG, "peak of the last second: ${fmt(peakG)} g")
+            peakSecondStart = nanos
+            peakG = 0f
+        }
+        if (g > peakG) peakG = g
+    }
+
+    private fun describe(sensor: Sensor?): String = sensor?.let {
+        "${it.name} by ${it.vendor}, max ${fmt(it.maximumRange)}, resolution ${fmt(it.resolution)}"
+    } ?: "absent"
+
+    private fun fmt(value: Float) = String.format(Locale.ROOT, "%.2f", value)
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
@@ -212,6 +278,7 @@ class ShakeService : Service(), SensorEventListener {
     }
 
     override fun onDestroy() {
+        Log.i(TAG, "destroy: detection stops")
         sensorManager.unregisterListener(this)
         if (receiverRegistered) unregisterReceiver(powerReceiver)
         wakeLock?.let { if (it.isHeld) it.release() }
@@ -225,6 +292,8 @@ class ShakeService : Service(), SensorEventListener {
         const val ACTION_STOP = "group.grafica.shakelight.action.STOP"
         private const val CHANNEL_ID = "detection"
         private const val NOTIFICATION_ID = 1
+        const val TAG = "Handlight"
+        private const val PEAK_LOG_G = 1.5f
 
         private val mutableRunning = MutableStateFlow(false)
         val running: StateFlow<Boolean> = mutableRunning.asStateFlow()

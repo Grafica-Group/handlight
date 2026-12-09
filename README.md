@@ -14,14 +14,16 @@ The screenshots come from the CI emulator, an Android 15 Pixel 6 profile. That e
 
 ## Try it
 
-The app is not on Google Play. A ready-made test build is attached to the release [v0.1.1](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.1): the file `handlight-v0.1.1-debug.apk` (13 MB), built by this repository's CI. Its sha256 is in the release notes. Inside the app, **App info** shows version 0.1.1.
+The app is not on Google Play. A ready-made test build is attached to the release [v0.1.2](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.2): the file `handlight-v0.1.2-debug.apk` (13 MB), built by this repository's CI. Its sha256 is in the release notes. Inside the app, **App info** shows version 0.1.2.
+
+v0.1.2 fixes shake detection on phones whose proximity sensor reads «near» while uncovered. An Honor VNE-LX3 reported 0 in every reading, so v0.1.1 treated the phone as pocketed and ignored every shake. Each CI build may carry a different debug signature; if Android refuses the update over v0.1.1, uninstall the old version first (its two settings go with it).
 
 The app was called Shake Light until v0.1.0, and this repository was `shake-light`; GitHub forwards the old links. Handlight 0.1.1 is the same app (the same package) under the new name, so it installs as an update over Shake Light 0.1.0. Each CI build may carry a different debug signature; if Android refuses the update, uninstall Shake Light first.
 
 ### On an Android phone (Android 8.0 or later)
 
-1. On the phone, open [the release page](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.1) in Chrome or another browser.
-2. Under **Assets**, tap `handlight-v0.1.1-debug.apk`. The browser may warn that this type of file can harm your device; choose to download it anyway.
+1. On the phone, open [the release page](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.2) in Chrome or another browser.
+2. Under **Assets**, tap `handlight-v0.1.2-debug.apk`. The browser may warn that this type of file can harm your device; choose to download it anyway.
 3. Open the downloaded file: tap the download notification, or find it in the Files or Downloads app. Android will say that the browser is not allowed to install unknown apps. Tap **Settings**, switch on **Allow from this source**, then go back and tap **Install**. The wording differs slightly between phone makers.
 4. If Google Play Protect warns that the app is unknown to it, look for the option to install anyway (often under **More details**). This happens because the app is not from Play.
 5. Open **Handlight**. Check that the **Turn the flashlight on** button is active. Tapping it should light the flash, and the button then reads **Turn the flashlight off**.
@@ -55,7 +57,7 @@ Steps:
 2. Open the `.dmg` and drag Android Studio into Applications. On first launch, accept the setup wizard's standard install; it downloads the Android SDK and the emulator.
 3. On the welcome screen, choose **More Actions › Virtual Device Manager**, then create a virtual device: pick a phone profile (for example Pixel 6), then a system image (Android 8.0 or later; a recent one is best), then **Finish** ([Google's steps](https://developer.android.com/studio/run/managing-avds)). On an Apple-silicon Mac, pick an image whose ABI is **arm64-v8a**. If the image shows a download icon, click it, accept the licence and wait for it to finish.
 4. Start the virtual device and wait for its home screen.
-5. Download `handlight-v0.1.1-debug.apk` from [the release](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.1) on the Mac and drag the file onto the emulator window to install it.
+5. Download `handlight-v0.1.2-debug.apk` from [the release](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.2) on the Mac and drag the file onto the emulator window to install it.
 6. Open **Handlight** in the emulator.
 
 What you will see: the emulator has no flashlight. The screen says **This phone has no flashlight**, and the **Turn the flashlight on** button is greyed out. That is expected, not a fault. You can try **Start shake detection**, the notification and its **Stop** button, the sensitivity choices, and switching the pocket guard on and off.
@@ -87,7 +89,7 @@ Pure Kotlin with no Android types, so it is unit-tested on an ordinary computer.
 
 | Part | File | What it does |
 |---|---|---|
-| Pocket guard | `detect/PocketGuard.kt` | Reads the proximity sensor. Many sensors report only near (0) or far (their maximum range); others report centimetres. Anything under 5 cm, or under the maximum range when that is smaller, is near. While near, strokes are discarded. |
+| Pocket guard | `detect/PocketGuard.kt` | Reads the proximity sensor. Many sensors report only near (0) or far (their maximum range); others report centimetres. Anything under 5 cm, or under the maximum range when that is smaller, is near. The first reading after detection starts decides whether the sensor is trusted: detection is started from the visible screen, so a working sensor reads far then. A sensor that reads near at that moment is ignored until detection is started again (some, like the Honor VNE-LX3's, read 0 all the time). While a trusted sensor reads near, strokes are discarded. |
 | Battery-aware sampling | `detect/SamplingPolicy.kt` | Reads the accelerometer 50 times a second. Under Battery Saver, or at 15 % battery or less while not charging, it drops to 25. At 5 % or less while not charging, detection stops itself. |
 | Foreground service | `service/ShakeService.kt` | Android only lets an app keep working in the background through a «foreground service» that shows a notification. This one holds the sensor listeners, the notification and a **partial wake lock** (a request that keeps the processor awake while the screen is off). It is started only from the visible screen, never at boot. If the system kills it, detection stays off until the user starts it again. |
 | Flashlight | `torch/TorchController.kt` | Uses `CameraManager.setTorchMode` on the back camera's flash, or on any camera with a flash when the back one has none. It needs no camera permission. The on/off state comes from the system's own callback, so it stays right when the quick-settings tile or a camera app changes the flashlight. |
@@ -130,8 +132,9 @@ The project builds in GitHub Actions; you do not need a local SDK to read the re
 
 | Job | What it runs |
 |---|---|
-| Unit tests and lint | `testDebugUnitTest lintDebug`: detector, pocket guard, sampling policy, palette contrast (29 tests) |
+| Unit tests and lint | `testDebugUnitTest lintDebug`: detector, pocket guard, sampling policy, palette contrast (34 tests) |
 | Debug APK | `assembleDebug`. Then `ci/assert-apk.sh` reads the APK with `aapt2` and `apksigner`: package, target and min SDK, label, debuggable, and the debug signer. The step first runs it with a wrong target SDK and with the old label «Shake Light», and fails unless both are refused. It also reads the v0.1.0 release APK and checks that it is still labelled Shake Light. The APK is uploaded as the `handlight-debug-apk` artefact. |
+| Shake to torch (emulator) | `ci/shake.sh` on an Android 15 emulator with an emulated back camera and flash. `ci/console.py` injects shakes through the emulator console, and the camera service's own log counts the torch turning on and off. v0.1.1 from its release, with the proximity sensor far, must turn the torch on and off (the control). With proximity 0, as the Honor reported, it must not (the red). This build must turn it on and off with proximity 0, ignore a 2.2 g shake, still block a shake when a trusted sensor is covered, and work with the screen off. The app's lines tagged `Handlight` are uploaded as `shake-evidence`. |
 | Instrumented tests (emulator) | Android 15 emulator (10 tests): the screen's semantics and target sizes, and the real foreground service started and stopped both ways. Also captures the screenshots above. |
 
 To build locally you need JDK 17 and the Android SDK with the platform `android-37.2`. Run `./gradlew testDebugUnitTest assembleDebug`, then `./gradlew connectedDebugAndroidTest` with a device attached.
@@ -148,9 +151,9 @@ To build locally you need JDK 17 and the Android SDK with the platform `android-
 
 | Verified, in CI | Not verified |
 |---|---|
-| The build, the APK's manifest values and its debug signature | The flashlight turning on (the emulator has no flash) |
-| The detector's logic on synthetic signals | The detector on a real hand, and the thresholds' feel |
-| The screen's semantics, 48 dp targets and contrast | Detection with the screen off (it needs a sleeping device) |
+| The build, the APK's manifest values and its debug signature | A shake by a real hand turning the flashlight on |
+| The detector's logic on synthetic signals, and injected shakes toggling the emulated flash | The thresholds against a real hand's magnitudes (the app now logs them, tag `Handlight`) |
+| The screen's semantics, 48 dp targets and contrast | Detection with the screen off on a real phone, where makers' battery managers may stop it |
 | The foreground service starting, and stopping from the app and from its Stop action | Battery use over an hour of detection |
 | | The release build. R8 shrinking is on for release, but only debug is built in CI. |
 

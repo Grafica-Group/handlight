@@ -31,12 +31,20 @@ class ShakeDetector(
     private var armed = true
     private var lastShakeNanos: Long? = null
 
+    /** The magnitude of the last sample, in g, for the service's log. */
+    var lastMagnitudeG: Float = 0f
+        private set
+
+    /** Strokes counted so far inside the window, for the service's log. */
+    val strokesInWindow: Int get() = peaks.size
+
     /**
      * Feeds one sample: [timestampNanos] from the sensor event, [x], [y], [z] in m/s².
      * Returns true when this sample completes a shake.
      */
     fun onSample(timestampNanos: Long, x: Float, y: Float, z: Float): Boolean {
         val g = sqrt(x * x + y * y + z * z) / STANDARD_GRAVITY
+        lastMagnitudeG = g
 
         val last = lastShakeNanos
         if (last != null && timestampNanos - last < cooldownNanos) {

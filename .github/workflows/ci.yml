@@ -78,6 +78,48 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+  shake:
+    name: Shake to torch with injected shakes (emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew --no-daemon assembleDebug
+      - name: Fetch the v0.1.1 release APK and compare signers
+        run: |
+          old=$RUNNER_TEMP/handlight-v0.1.1-debug.apk
+          curl -fsSL -o "$old" https://github.com/Grafica-Group/handlight/releases/download/v0.1.1/handlight-v0.1.1-debug.apk
+          echo "bf54089b49485bd5773c415fd3fe0eb633273564dbcdb4974c5a2af81d4ea01b  $old" | sha256sum -c -
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for apk in "$old" app/build/outputs/apk/debug/app-debug.apk; do
+            echo "$apk"; "$bt/apksigner" verify --print-certs "$apk" | grep -E "SHA-256 digest"
+          done
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
+          script: ci/shake.sh "$RUNNER_TEMP/handlight-v0.1.1-debug.apk" app/build/outputs/apk/debug/app-debug.apk
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shake-evidence
+          path: shake-evidence/
+          if-no-files-found: ignore
+
   instrumented:
     name: Instrumented tests and screenshots (emulator)
     runs-on: ubuntu-latest
