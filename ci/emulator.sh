@@ -23,9 +23,18 @@ tap() { # text: retries the dump until the node is on screen, and fails loudly w
     if xy=$(python3 ci/tap.py ui.xml "$1"); then break; fi
     xy=""; sleep 2
   done
-  [ -n "$xy" ] || { echo "never found '$1' on screen"; exit 1; }
+  if [ -z "$xy" ]; then
+    echo "never found '$1' on screen; texts in the last dump:"
+    python3 -c "import sys,xml.etree.ElementTree as E;print([n.get('text') for n in E.parse('ui.xml').iter('node') if n.get('text')])"
+    adb exec-out screencap -p > screenshots/failure.png
+    exit 1
+  fi
   adb shell input tap $xy
 }
+# After the test run the screen may have slept or locked (CI run 48311311904): wake it and keep it on.
+adb shell settings put system screen_off_timeout 1800000
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
 adb shell settings put system font_scale 1.0
 
 adb shell cmd uimode night yes

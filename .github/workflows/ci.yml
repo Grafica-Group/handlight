@@ -93,8 +93,9 @@ jobs:
           name: instrumented-reports
           path: app/build/reports/androidTests/
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v7
+      - if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: screenshots
           path: screenshots/
-          if-no-files-found: error
+          if-no-files-found: ignore
