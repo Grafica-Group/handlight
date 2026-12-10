@@ -22,6 +22,15 @@ class TraceCsvTest {
     }
 
     @Test
+    fun theAppsOwnRecordingFromTheEmulatorReplaysAsOneDoubleStrike() {
+        // Written by the app's recorder in CI run 48624490854 (two injected 3.0 g strikes), kept byte for byte.
+        val t = Traces.load("emulator-recorder")
+        assertEquals(498, t.size)
+        val d = ShakeDetector()
+        assertEquals(1, t.count { d.onSample(it.tNanos, it.x, it.y, it.z) })
+    }
+
+    @Test
     fun aMalformedLineIsRefused() {
         assertThrows(IllegalArgumentException::class.java) { TraceCsv.parse("${TraceCsv.HEADER}\n1,2,3\n") }
     }

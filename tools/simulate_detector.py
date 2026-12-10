@@ -79,6 +79,10 @@ def cases():
     case('rest noise does not fire at the floor', count(rest(), FLOOR_T), 0)
     case('a slow tilt does not fire at the floor', count(tilt(), FLOOR_T), 0)
 
+    rec = trace('emulator-recorder')
+    case("the app's own recording from the emulator: samples", len(rec), 498)
+    case("the app's own recording from the emulator fires once", count(rec), 1)
+
     th, refused = calibrate(t2)
     case('calibration on two strikes: threshold', fmt(th), '2.0000')
     case('calibration on two strikes: groups refused', refused, 0)
