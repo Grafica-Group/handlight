@@ -71,7 +71,7 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.HANDLIGHT_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.HANDLIGHT_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.HANDLIGHT_KEY_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.HANDLIGHT_KEY_ALIAS }}
+          KEY_ALIAS: handlight
         run: |
           missing=0
           for v in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_PASSWORD KEY_ALIAS; do
@@ -85,7 +85,8 @@ jobs:
         env:
           HANDLIGHT_KEYSTORE_PASSWORD: ${{ secrets.HANDLIGHT_KEYSTORE_PASSWORD }}
           HANDLIGHT_KEY_PASSWORD: ${{ secrets.HANDLIGHT_KEY_PASSWORD }}
-          HANDLIGHT_KEY_ALIAS: ${{ secrets.HANDLIGHT_KEY_ALIAS }}
+          # The alias is not secret; as a secret it masked every «handlight» in the logs (C2408).
+          HANDLIGHT_KEY_ALIAS: handlight
       - name: Remove the decoded keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/handlight.keystore"
