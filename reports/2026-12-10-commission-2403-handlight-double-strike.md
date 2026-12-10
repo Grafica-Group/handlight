@@ -1,6 +1,6 @@
 # Commission 2403 · Handlight: the double strike, detection with the app closed, no sensitivity choice, About and credits, a replayable test bench, v0.1.4 released
 
-From 10/12/2026 12:44 to 13:52 CST. Claude Code headless in `~/proyectos/shake-light`, Opus 5.5, on PM 12.10.01's commission. Plan row 15.4.
+From 10/12/2026 12:44 to 14:10 CST. Claude Code headless in `~/proyectos/shake-light`, Opus 5.5, on PM 12.10.01's commission. Plan row 15.4.
 
 | | |
 |---|---|
@@ -8,7 +8,7 @@ From 10/12/2026 12:44 to 13:52 CST. Claude Code headless in `~/proyectos/shake-l
 | **Luis's acts** | 1. On his Honor, **uninstall Handlight, then install v0.1.4** (different debug signer). 2. Decide whether a persistent signing key is created and kept as a repository secret (a credential, so his). 3. Decide whether the UCI HAPT data may ever be committed (its licence forbids commercial use; it is not in the repository). |
 | **Gesture** | Two sharp wrist strikes, 0.1 to 0.5 s apart, each at or above the threshold for at least 30 ms, with the hand quiet 0.5 s before and 0.6 s after. Default threshold 2.0 g; a one-time «strike twice» calibration sets it between 2.0 and 3.5 g. |
 | **Commits, CI** | `6411460`, `80f3025`, `ede0e8c`, `3691473`, `9b9103e`, `6e9a298` on branch `c2403-double-strike`, then `dd74ef5` (screenshots), fast-forwarded to `main`. **Main run [48630510783](https://github.com/Grafica-Group/handlight/actions/runs/48630510783) on `dd74ef5`, all four jobs success.** |
-| **Release** | [v0.1.4](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.4), pre-release, target `dd74ef5`, `handlight-v0.1.4-debug.apk`, 13,084,954 bytes, sha256 `8465078edd2d13aeb81670ae994e6d4537b8feab10838c60cc0dfe1654da3f7c`, equal to the APK job's line in run 48630510783 |
+| **Release** | [v0.1.4](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.4), pre-release, target `dd74ef5`, `handlight-v0.1.4-debug.apk`, 13,084,954 bytes, sha256 `8465078edd2d13aeb81670ae994e6d4537b8feab10838c60cc0dfe1654da3f7c`, equal to the APK job's line in run 48630510783; v2 signer `178b27a03bf88dccc56caffcec21853e050939c913727e2cc31bc723305e6562` |
 
 ## Premise, quoted first (12:44)
 
@@ -85,7 +85,7 @@ The data's licence says «Any commercial use is prohibited». Handlight is a por
 ## Not done, and why
 
 - **No real strike measured:** no phone attached. The first hand that meets the detector is Luis's. If it misses, About › For testers is only in debug builds, which v0.1.4 is: «Record 10 s» and «Save trace» give the file a test can replay.
-- **Same signing key:** see the premise. The signers of v0.1.3 and v0.1.4 were not compared (no Java on the Mac); they differ by construction.
+- **Same signing key:** see the premise. Measured, not assumed: a pure-Python reader of the APK v2 signing block (C2383's method) reproduced v0.1.3's recorded signer `9aeae40b…013a3` from its published APK (the control), then read v0.1.4's as `178b27a0…6562`. They differ, so v0.1.4 does not install over v0.1.3.
 - **Makers' battery managers** (Honor's App launch, and others) may still kill the service when the app is closed; the emulator cannot reproduce that. About offers the battery settings, and the README names Honor's setting.
 - No Play Console, account, key or payment touched.
 
@@ -99,10 +99,13 @@ The data's licence says «Any commercial use is prohibited». Handlight is a por
 6. **`emulator.sh` lost the calibration skip** to an immediate force-stop (`apply()` is asynchronous), so run 2's screenshots stayed on calibration.
 7. **The swipe gesture is flaky on the emulator:** run 2's red build kept its task three times. Removal now falls back by method. In the main run this build was removed by `stack-remove`, not by a swipe; the swipe green stands in run 48626529040.
 8. **A stray chevron on About's Back row** went into a screenshot before I saw it.
+9. **My first gestion commit was a bare `git commit` while the shared index held 1,546 files staged by other sessions.** It would have swept them all into my pointer's commit; only an unrelated commitments-gate red on another session's file (C2326) stopped it. The pointer went in with `git commit --only -- <path>`, as `7669aaf6`, one file.
+10. **This report was first sealed with an end time ahead of the clock** (a guess at 14:00 written at 13:52) and with the seal leaving out its blank line; `bin/pointer-check` refused both.
+11. **The signer difference was first asserted, not measured;** a review caught it and the reading above replaced it.
 
 Filed: PARA none · Drive none · Asana none · claude.ai none · gestion: a pointer in `gestion/inbox/`
 
 PARA: none - the deposit is this project's own report in shake-light/reports/; gestion holds only the pointer
 
 
-Deposit bytes above this line: 10872 · sha256 above this line: 57b6111240bad617ef0fab96cf4c473c01d356db9c842f8089fa9fe1a748d437
+Deposit bytes above this line: 11773 · sha256 above this line: 8ef9d935cc33561f383999bb9486d6ca16a0ed531b38bd40586b53d456dd8a15
