@@ -43,13 +43,19 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * Listens to the accelerometer while the screen is off and toggles the torch on a shake.
+ * Listens to the accelerometer, with the screen on or off, and toggles the torch on the double strike.
  *
  * It runs as a foreground service of type specialUse, with a notification that says it is on and
  * carries a Stop action. It is only ever started from the visible screen, never at boot or from the
  * background. A partial wake lock keeps the CPU awake for the sensor while it runs; that is the
  * battery cost of the feature, shown to the user by the ongoing notification, and sampling drops
  * to 25 Hz on Battery Saver or a low battery and stops at a critical one.
+ *
+ * Closing the app (Back, Home, or swiping it away from the recent apps) does not stop it: a started
+ * service outlives its activity, and the manifest leaves stopWithTask false. Only the in-app button, the
+ * notification's Stop, a critical battery, or the system ends it. CI proves the swipe case against a build
+ * patched to stopWithTask="true" (Commission 2403). Some makers' battery managers (Honor's App launch, for
+ * one) kill it anyway; that cannot be reproduced on the emulator.
  */
 class ShakeService : Service(), SensorEventListener {
 
@@ -59,7 +65,10 @@ class ShakeService : Service(), SensorEventListener {
     private var wakeLock: PowerManager.WakeLock? = null
     private var accelerometer: Sensor? = null
     private var proximity: Sensor? = null
-    private val detector = ShakeDetector()
+    private var detector = ShakeDetector()
+    private var strikesLogged = 0
+    private var refusalLogged: String? = null
+    private var blockedLogged = false
     private val guard = PocketGuard()
     private var settings = Settings()
     private var discarding = false
@@ -91,14 +100,30 @@ class ShakeService : Service(), SensorEventListener {
         scope.launch {
             settingsStore.settings.collect {
                 settings = it
-                detector.sensitivity = it.sensitivity
-                Log.i(TAG, "settings: sensitivity ${it.sensitivity} (${it.sensitivity.thresholdG} g), pocket guard ${it.pocketGuard}")
+                if (it.thresholdG != detector.thresholdG) newDetector(it.thresholdG)
+                Log.i(
+                    TAG,
+                    "settings: threshold ${fmt(it.thresholdG)} g (${if (it.calibrated) "calibrated" else "default"}), " +
+                        "quiet level ${fmt(ShakeDetector.quietLevel(it.thresholdG))} g, pocket guard ${it.pocketGuard}",
+                )
                 updateProximityListener()
             }
         }
         scope.launch {
             torch.isOn.collect { Log.i(TAG, "torch state: ${if (it) "on" else "off"}") }
         }
+    }
+
+    private fun newDetector(thresholdG: Double) {
+        detector = ShakeDetector(thresholdG)
+        strikesLogged = 0
+        refusalLogged = null
+        blockedLogged = false
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        Log.i(TAG, "task removed: the app was swiped away; detection continues")
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -187,6 +212,7 @@ class ShakeService : Service(), SensorEventListener {
     }
 
     private fun onAcceleration(event: SensorEvent) {
+        if (settingsStore.calibrating.value) return
         if (settings.pocketGuard && guard.blocking) {
             if (!discarding) Log.i(TAG, "accelerometer: discarded, the pocket guard reads near")
             discarding = true
@@ -195,19 +221,34 @@ class ShakeService : Service(), SensorEventListener {
         if (discarding) Log.i(TAG, "accelerometer: read again, the pocket guard reads far")
         discarding = false
 
-        val before = detector.strokesInWindow
-        val shake = detector.onSample(event.timestamp, event.values[0], event.values[1], event.values[2])
+        val fired = detector.onSample(
+            event.timestamp,
+            event.values[0].toDouble(),
+            event.values[1].toDouble(),
+            event.values[2].toDouble(),
+        )
         val g = detector.lastMagnitudeG
-        logPeak(event.timestamp, g)
-        if (shake) {
+        logPeak(event.timestamp, g.toFloat())
+        if (detector.strikeCount > strikesLogged) {
+            strikesLogged = detector.strikeCount
+            detector.lastStrike?.let {
+                Log.i(
+                    TAG,
+                    "strike: ${fmt(it.peakG)} g, ${it.widthNanos / 1_000_000} ms wide, threshold ${fmt(detector.thresholdG)} g",
+                )
+            }
+        }
+        if (detector.blocked != blockedLogged) {
+            blockedLogged = detector.blocked
+            if (blockedLogged) Log.i(TAG, "free fall: strikes ignored for 1.5 s")
+        }
+        val refusal = detector.lastRefusal
+        if (refusal != null && refusal != refusalLogged) Log.i(TAG, "pair refused: $refusal")
+        refusalLogged = refusal
+        if (fired) {
             val target = !torch.isOn.value
             val ok = torch.set(target)
-            Log.i(TAG, "shake: stroke ${fmt(g)} g completed it; torch ${if (target) "on" else "off"} requested, accepted $ok")
-        } else if (detector.strokesInWindow > before) {
-            Log.i(
-                TAG,
-                "stroke ${detector.strokesInWindow}: ${fmt(g)} g, threshold ${detector.sensitivity.thresholdG} g",
-            )
+            Log.i(TAG, "shake: two strikes; torch ${if (target) "on" else "off"} requested, accepted $ok")
         }
     }
 
@@ -227,6 +268,8 @@ class ShakeService : Service(), SensorEventListener {
     } ?: "absent"
 
     private fun fmt(value: Float) = String.format(Locale.ROOT, "%.2f", value)
+
+    private fun fmt(value: Double) = String.format(Locale.ROOT, "%.2f", value)
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 

@@ -26,6 +26,20 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew --no-daemon testDebugUnitTest lintDebug
+      - name: The About screen's licence list covers the APK's runtime classpath (a list missing a group must fail first)
+        run: |
+          ./gradlew --no-daemon -q :app:dependencies --configuration debugRuntimeClasspath > "$RUNNER_TEMP/deps.txt"
+          tsv=app/src/main/res/raw/open_source_licences.tsv
+          grep -v '^androidx\.' "$tsv" > "$RUNNER_TEMP/without-androidx.tsv"
+          set +e
+          python3 ci/licences.py "$RUNNER_TEMP/deps.txt" "$RUNNER_TEMP/without-androidx.tsv"
+          red=$?
+          set -e
+          if [ "$red" != 1 ]; then echo "control failed: the list without androidx. gave exit $red, not 1"; exit 1; fi
+          echo "control ok: the list without androidx. was refused (exit $red)"
+          python3 ci/licences.py "$RUNNER_TEMP/deps.txt" "$tsv"
+      - name: The Python mirror agrees with the tests' expected counts
+        run: python3 tools/simulate_detector.py
       - if: always()
         uses: actions/upload-artifact@v7
         with:

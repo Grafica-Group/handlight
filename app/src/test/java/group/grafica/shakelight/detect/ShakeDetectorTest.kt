@@ -1,169 +1,135 @@
 package group.grafica.shakelight.detect
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Feeds synthetic accelerometer streams to the detector. Every expected count here was first
- * computed by tools/simulate_detector.py, a Python mirror of the same algorithm.
+ * Replays accelerometer traces through the detector (Commission 2403). Every expected count was first
+ * computed by tools/simulate_detector.py, the Python mirror, from the same files.
+ *
+ * Each guard's test plants its own red in the same run: the same trace through a detector with that one
+ * guard switched off must fire, so a green here means the guard did the work, not that the trace was
+ * harmless. The traces are synthetic models (tools/make_traces.py); no real hand has been recorded yet.
  */
 class ShakeDetectorTest {
 
     private val g = ShakeDetector.STANDARD_GRAVITY
 
-    private data class Sample(val tNanos: Long, val x: Float, val y: Float, val z: Float)
-
-    private fun count(detector: ShakeDetector, samples: List<Sample>): Int =
+    private fun count(detector: ShakeDetector, samples: List<TraceSample>): Int =
         samples.count { detector.onSample(it.tNanos, it.x, it.y, it.z) }
 
-    private fun count(sensitivity: Sensitivity, samples: List<Sample>) = count(ShakeDetector(sensitivity), samples)
+    private fun count(samples: List<TraceSample>, thresholdG: Double = ShakeDetector.DEFAULT_THRESHOLD_G) =
+        count(ShakeDetector(thresholdG), samples)
 
-    /** One sample every 20 ms; at each time in [strokesMs] the magnitude is [peakG], else 1 g. */
-    private fun strokes(strokesMs: List<Int>, peakG: Float, endMs: Int = 2500): List<Sample> =
-        (0..endMs step 20).map { t ->
-            val m = if (t in strokesMs) peakG else 1f
-            Sample(t * 1_000_000L, 0f, 0f, g * m)
-        }
-
-    /** A back-and-forth shake along x at [hz], amplitude [amplitudeG], on top of gravity on z. */
-    private fun shake(hz: Double, amplitudeG: Double, durationMs: Int, periodMs: Int): List<Sample> =
-        (0 until durationMs step periodMs).map { t ->
-            val x = amplitudeG * g * sin(2 * PI * hz * t / 1000.0)
-            Sample(t * 1_000_000L, x.toFloat(), 0f, g)
-        }
-
-    @Test
-    fun phoneAtRestWithSensorNoiseNeverTriggers() {
-        val samples = (0 until 500).map { i ->
-            Sample(
-                i * 20_000_000L,
-                (0.3 * sin(i * 1.7)).toFloat(),
-                (0.3 * sin(i * 2.3)).toFloat(),
-                (g + 0.3 * sin(i * 3.1)).toFloat(),
-            )
-        }
-        assertEquals(0, count(Sensitivity.HIGH, samples))
-    }
-
-    @Test
-    fun slowTiltOnlyMovesGravityAndNeverTriggers() {
-        val samples = (0 until 500).map { i ->
-            Sample(i * 20_000_000L, (g * sin(i * 0.01)).toFloat(), 0f, (g * cos(i * 0.01)).toFloat())
-        }
-        assertEquals(0, count(Sensitivity.HIGH, samples))
-    }
-
-    @Test
-    fun aFirmShakeTriggersOnce() {
-        assertEquals(1, count(Sensitivity.MEDIUM, shake(hz = 4.0, amplitudeG = 3.5, durationMs = 600, periodMs = 20)))
-    }
-
-    @Test
-    fun aShakeIsStillCaughtAtTheSaverRate() {
-        val periodMs = SamplingMode.SAVER.periodMicros / 1000
-        assertEquals(1, count(Sensitivity.MEDIUM, shake(hz = 4.0, amplitudeG = 3.5, durationMs = 600, periodMs = periodMs)))
-    }
-
-    @Test
-    fun aSingleJoltDoesNotTrigger() {
-        assertEquals(0, count(Sensitivity.MEDIUM, strokes(listOf(200), 5f)))
-    }
-
-    @Test
-    fun aJoltThatRingsCountsAsOneStroke() {
-        val samples = (0 until 100).map { i ->
-            val m = if (i == 10 || i == 11 || i == 13) 5f else 1f
-            Sample(i * 20_000_000L, 0f, 0f, g * m)
-        }
-        assertEquals(0, count(Sensitivity.MEDIUM, samples))
-    }
-
-    @Test
-    fun twoStrokesAreNotEnough() {
-        assertEquals(0, count(Sensitivity.MEDIUM, strokes(listOf(100, 260), 3.5f)))
-    }
-
-    @Test
-    fun threeStrokesInsideTheWindowTrigger() {
-        assertEquals(1, count(Sensitivity.MEDIUM, strokes(listOf(100, 260, 420), 3.5f)))
-    }
-
-    @Test
-    fun strokesSpreadBeyondTheWindowDoNotTrigger() {
-        assertEquals(0, count(Sensitivity.MEDIUM, strokes(listOf(100, 560, 1020), 3.5f)))
-    }
-
-    @Test
-    fun aLongShakeTogglesOnlyOnceInsideTheCooldown() {
-        assertEquals(1, count(Sensitivity.MEDIUM, strokes(listOf(100, 260, 420, 580, 740, 900), 3.5f)))
-    }
-
-    @Test
-    fun aSecondShakeAfterTheCooldownTogglesAgain() {
-        val times = listOf(100, 260, 420, 580, 740, 900, 1600, 1760, 1920)
-        assertEquals(2, count(Sensitivity.MEDIUM, strokes(times, 3.5f)))
-    }
-
-    @Test
-    fun sensitivityMovesTheThreshold() {
-        val light = strokes(listOf(100, 260, 420), 2.3f)
-        assertEquals(1, count(Sensitivity.HIGH, light))
-        assertEquals(0, count(Sensitivity.MEDIUM, light))
-        assertEquals(0, count(Sensitivity.LOW, strokes(listOf(100, 260, 420), 3.0f)))
-        assertEquals(1, count(Sensitivity.LOW, strokes(listOf(100, 260, 420), 3.4f)))
-    }
-
-    @Test
-    fun veryHighCatchesA18gShakeThatHighAndLowIgnore() {
-        val gentle = strokes(listOf(100, 260, 420), 1.8f)
-        assertEquals(1, count(Sensitivity.VERY_HIGH, gentle))
-        assertEquals(0, count(Sensitivity.HIGH, gentle))
-        assertEquals(0, count(Sensitivity.LOW, gentle))
-        assertEquals(0, count(Sensitivity.VERY_HIGH, strokes(listOf(100, 260, 420), 1.4f)))
-    }
-
-    @Test
-    fun veryHighStaysQuietAtRestAndOnATilt() {
-        val rest = (0 until 500).map { i ->
-            Sample(
-                i * 20_000_000L,
-                (0.3 * sin(i * 1.7)).toFloat(),
-                (0.3 * sin(i * 2.3)).toFloat(),
-                (g + 0.3 * sin(i * 3.1)).toFloat(),
-            )
-        }
-        val tilt = (0 until 500).map { i ->
-            Sample(i * 20_000_000L, (g * sin(i * 0.01)).toFloat(), 0f, (g * cos(i * 0.01)).toFloat())
-        }
-        assertEquals(0, count(Sensitivity.VERY_HIGH, rest))
-        assertEquals(0, count(Sensitivity.VERY_HIGH, tilt))
-    }
-
-    @Test
-    fun theDefaultIsOneStepMoreSensitiveThanMedium() {
-        assertEquals(Sensitivity.HIGH, Sensitivity.DEFAULT)
-        assertEquals(Sensitivity.MEDIUM.ordinal + 1, Sensitivity.DEFAULT.ordinal)
-    }
-
-    @Test
-    fun resetForgetsStrokesInProgress() {
-        val detector = ShakeDetector(Sensitivity.MEDIUM)
-        val samples = strokes(listOf(100, 260, 420), 3.5f)
-        var shakes = 0
+    /** v0.1.3's rule at its default: 3 strokes of 2.0 g within 800 ms. The red for «two strikes fire». */
+    private fun countV013(samples: List<TraceSample>): Int {
+        val peaks = ArrayDeque<Long>()
+        var armed = true
+        var last: Long? = null
+        var n = 0
         for (s in samples) {
-            if (s.tNanos == 300_000_000L) detector.reset()
-            if (detector.onSample(s.tNanos, s.x, s.y, s.z)) shakes++
+            val m = ShakeDetector.magnitude(s.x, s.y, s.z)
+            if (last != null && s.tNanos - last < 1_000_000_000L) continue
+            while (peaks.isNotEmpty() && s.tNanos - peaks.first() > 800_000_000L) peaks.removeFirst()
+            if (!armed) {
+                if (m < 2.0 * 0.7) armed = true
+                continue
+            }
+            if (m >= 2.0) {
+                armed = false
+                if (peaks.isEmpty() || s.tNanos - peaks.last() >= 70_000_000L) peaks.addLast(s.tNanos)
+                if (peaks.size >= 3) {
+                    peaks.clear()
+                    last = s.tNanos
+                    n++
+                }
+            }
         }
-        assertEquals(0, shakes)
+        return n
     }
 
     @Test
-    fun sensitivityNamesRoundTripAndUnknownFallsBackToDefault() {
-        Sensitivity.entries.forEach { assertEquals(it, Sensitivity.fromName(it.name)) }
-        assertEquals(Sensitivity.DEFAULT, Sensitivity.fromName("LOUD"))
-        assertEquals(Sensitivity.DEFAULT, Sensitivity.fromName(null))
+    fun twoStrikesFireOnceWhereV013sThreeStrokeRuleDidNot() {
+        val t = Traces.load("two-strikes")
+        assertEquals("red: v0.1.3's rule on two strikes", 0, countV013(t))
+        assertEquals(1, count(t))
+    }
+
+    @Test
+    fun twoStrikesFireAt25And100Hz() {
+        assertEquals(1, count(Traces.load("two-strikes-25hz")))
+        assertEquals(1, count(Traces.load("two-strikes-100hz")))
+    }
+
+    @Test
+    fun oneStrikeDoesNotFire() {
+        val t = Traces.load("one-strike")
+        assertEquals("red: a detector that needs one strike", 1, count(ShakeDetector(strikesRequired = 1), t))
+        assertEquals(0, count(t))
+    }
+
+    @Test
+    fun walkingDoesNotFire() {
+        val t = Traces.load("walking")
+        assertEquals("red: the rhythm guard off", 6, count(ShakeDetector(rhythmGuard = false), t))
+        assertEquals(0, count(t))
+    }
+
+    @Test
+    fun runningDoesNotFire() {
+        val t = Traces.load("running")
+        assertEquals("red: the rhythm guard off", 3, count(ShakeDetector(rhythmGuard = false), t))
+        assertEquals(0, count(t))
+    }
+
+    @Test
+    fun aDroppedPhoneDoesNotFire() {
+        val t = Traces.load("dropped")
+        assertEquals("red: the free-fall guard off", 1, count(ShakeDetector(freeFallGuard = false), t))
+        assertEquals(0, count(t))
+    }
+
+    @Test
+    fun twoTapsOnATableDoNotFire() {
+        val t = Traces.load("table-taps")
+        assertEquals("red: the width guard off", 1, count(ShakeDetector(widthGuard = false), t))
+        assertEquals(0, count(t))
+    }
+
+    @Test
+    fun aStrongWindUpBreaksTheQuietAtTheDefault() {
+        assertEquals(0, count(Traces.load("two-strikes-windup")))
+    }
+
+    @Test
+    fun strikesUnderTheDefaultDoNotFire() {
+        assertEquals(0, count(Traces.load("two-strikes-gentle")))
+    }
+
+    @Test
+    fun restNoiseAndASlowTiltDoNotFireAtTheFloor() {
+        val rest = (0 until 500).map { i ->
+            TraceSample(i * 20_000_000L, 0.3 * sin(i * 1.7), 0.3 * sin(i * 2.3), g + 0.3 * sin(i * 3.1))
+        }
+        val tilt = (0 until 500).map { i -> TraceSample(i * 20_000_000L, g * sin(i * 0.01), 0.0, g * cos(i * 0.01)) }
+        assertEquals(0, count(rest, ShakeDetector.FLOOR_G))
+        assertEquals(0, count(tilt, ShakeDetector.FLOOR_G))
+    }
+
+    @Test
+    fun theQuietLevelIsOneAndAHalfGOrThreeQuartersOfAHighThreshold() {
+        assertEquals(1.5, ShakeDetector.quietLevel(2.0), 1e-9)
+        assertEquals(2.625, ShakeDetector.quietLevel(3.5), 1e-9)
+    }
+
+    @Test
+    fun theLogSaysWhyAPairWasRefused() {
+        val d = ShakeDetector()
+        Traces.load("two-strikes-windup").forEach { d.onSample(it.tNanos, it.x, it.y, it.z) }
+        val why = d.lastRefusal
+        assertTrue("refusal was $why", why != null && why.startsWith("not quiet before"))
     }
 }

@@ -13,8 +13,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -25,9 +23,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import group.grafica.shakelight.detect.Sensitivity
+import group.grafica.shakelight.ui.AboutScreen
+import group.grafica.shakelight.ui.AboutState
+import group.grafica.shakelight.ui.CalibrationScreen
+import group.grafica.shakelight.ui.CalibrationState
+import group.grafica.shakelight.ui.Licence
 import group.grafica.shakelight.ui.ScreenState
 import group.grafica.shakelight.ui.ShakeLightScreen
+import group.grafica.shakelight.ui.TraceState
 import group.grafica.shakelight.ui.theme.ShakeLightTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -43,7 +46,12 @@ class ShakeLightScreenTest {
 
     private val isHeading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 
-    private fun show(initial: ScreenState = ScreenState()): () -> ScreenState {
+    private class Calls {
+        var calibrate = 0
+        var about = 0
+    }
+
+    private fun show(initial: ScreenState = ScreenState(), calls: Calls = Calls()): () -> ScreenState {
         var state by mutableStateOf(initial)
         rule.setContent {
             ShakeLightTheme {
@@ -51,12 +59,23 @@ class ShakeLightScreenTest {
                     state = state,
                     onToggleDetection = { state = state.copy(detecting = !state.detecting) },
                     onToggleTorch = { state = state.copy(torchOn = !state.torchOn) },
-                    onSensitivity = { state = state.copy(sensitivity = it) },
+                    onCalibrate = { calls.calibrate++ },
+                    onAbout = { calls.about++ },
                     onPocketGuard = { state = state.copy(pocketGuard = it) },
                 )
             }
         }
         return { state }
+    }
+
+    private fun showCalibration(state: CalibrationState) = rule.setContent {
+        ShakeLightTheme { CalibrationScreen(state, {}, {}, {}) }
+    }
+
+    private val licences = listOf(Licence("Android Jetpack (AndroidX)", "Apache License 2.0"))
+
+    private fun showAbout(state: AboutState = AboutState("0.1.4", 5, licences)) = rule.setContent {
+        ShakeLightTheme { AboutScreen(state, {}, {}, {}, {}, {}) }
     }
 
     /** Every clickable node's size in dp, smallest side first. */
@@ -67,24 +86,27 @@ class ShakeLightScreenTest {
         }
     }
 
+    private fun assertTargetsAtLeast48dp(min: Int) {
+        val sizes = clickableSizes()
+        assertTrue("found only ${sizes.size} targets", sizes.size >= min)
+        sizes.forEach { (label, side) -> assertTrue("$label is $side", side >= 48.dp) }
+    }
+
     @Test
-    fun titleAndSectionsAreHeadingsForTalkBack() {
+    fun titleIsAHeadingForTalkBack() {
         show()
         rule.onNode(hasText("Handlight") and isHeading).assertExists()
-        rule.onNode(hasText("Sensitivity") and isHeading).assertExists()
     }
 
     @Test
     fun everyTargetIsAtLeast48dp() {
         show()
-        val sizes = clickableSizes()
-        assertTrue("found only ${sizes.size} targets", sizes.size >= 6)
-        sizes.forEach { (label, side) -> assertTrue("$label is $side", side >= 48.dp) }
+        assertTargetsAtLeast48dp(5)
     }
 
     @Test
     fun theSizeCheckCatchesASmallTarget() {
-        // Negative control for everyTargetIsAtLeast48dp: a 30 dp target must be reported.
+        // Negative control for the 48 dp checks: a 30 dp target must be reported.
         rule.setContent { Box(Modifier.size(30.dp).clickable {}) }
         val sizes = clickableSizes()
         assertEquals(1, sizes.size)
@@ -102,13 +124,21 @@ class ShakeLightScreenTest {
     }
 
     @Test
-    fun sensitivityIsARadioGroup() {
-        val state = show()
-        rule.onNodeWithText("High: a light shake (the default)").performScrollTo().assertIsSelected()
-        rule.onNodeWithText("Very high: a gentle shake is enough").performScrollTo().performClick()
-        rule.onNodeWithText("Very high: a gentle shake is enough").assertIsSelected()
-        rule.onNodeWithText("High: a light shake (the default)").assertIsNotSelected()
-        assertEquals(Sensitivity.VERY_HIGH, state().sensitivity)
+    fun theMainScreenSaysTheThresholdAndOpensCalibrationAndAbout() {
+        val calls = Calls()
+        show(ScreenState(thresholdG = 2.6, calibrated = true), calls)
+        rule.onNodeWithText("Tuned to your strikes: reacts at 2.6 g").performScrollTo().assertExists()
+        rule.onNodeWithText("Calibrate the shake").performScrollTo().performClick()
+        rule.onNodeWithText("About Handlight").performScrollTo().performClick()
+        assertEquals(1, calls.calibrate)
+        assertEquals(1, calls.about)
+        assertEquals(0, rule.onAllNodesWithText("Sensitivity").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun theDefaultThresholdIsNamedAsTheStandardSetting() {
+        show()
+        rule.onNodeWithText("Standard setting: reacts at 2.0 g").performScrollTo().assertExists()
     }
 
     @Test
@@ -133,5 +163,61 @@ class ShakeLightScreenTest {
         rule.onAllNodesWithText("This phone has no proximity sensor, so the pocket guard is not available.")
             .fetchSemanticsNodes().let { assertEquals(1, it.size) }
         rule.onNode(hasText("Pocket guard") and hasClickAction()).assertIsNotEnabled()
+    }
+
+    @Test
+    fun calibrationWaitsThenAsksForHarderStrikes() {
+        var state by mutableStateOf(CalibrationState())
+        rule.setContent { ShakeLightTheme { CalibrationScreen(state, {}, {}, {}) } }
+        rule.onNode(hasText("Calibrate the shake") and isHeading).assertExists()
+        rule.onNodeWithText("Waiting for two strikes…").assertExists()
+        rule.onNodeWithText("Skip and use the standard setting").assertExists()
+        state = CalibrationState(highestG = 1.84)
+        rule.onNodeWithText("Strike a little harder: the strongest so far reached 1.8 g, and a strike needs 2.0 g.")
+            .assertExists()
+        assertTargetsAtLeast48dp(1)
+    }
+
+    @Test
+    fun calibrationDoneSaysThePeaksAndTheThreshold() {
+        showCalibration(CalibrationState(CalibrationState.Phase.DONE, 3.4, 2.04, 3.4 to 3.1))
+        rule.onNodeWithText("Done. Your strikes reached 3.4 and 3.1 g, so Handlight now reacts at 2.0 g.").assertExists()
+        rule.onNodeWithText("Done").assertExists()
+        rule.onNodeWithText("Calibrate again").assertExists()
+        assertTargetsAtLeast48dp(2)
+    }
+
+    @Test
+    fun recalibratingOffersToKeepTheCurrentSetting() {
+        showCalibration(CalibrationState(alreadyCalibrated = true))
+        rule.onNodeWithText("Keep the current setting").assertExists()
+    }
+
+    @Test
+    fun aboutShowsVersionPrivacyCreditsAndLicences() {
+        showAbout()
+        rule.onNode(hasText("About Handlight") and isHeading).assertExists()
+        rule.onNodeWithText("Version 0.1.4 (5)").assertExists()
+        rule.onNode(hasText("Privacy") and isHeading).performScrollTo().assertExists()
+        rule.onNodeWithText("Handlight collects no data.", substring = true).performScrollTo().assertExists()
+        rule.onNodeWithText("Made by Grafica Group.").performScrollTo().assertExists()
+        rule.onNodeWithText("Android Jetpack (AndroidX): Apache License 2.0").performScrollTo().assertExists()
+        rule.onNodeWithText("Read the Apache License 2.0").performScrollTo().assertExists()
+        rule.onNodeWithText("Record a test trace").performScrollTo().assertExists()
+        assertTargetsAtLeast48dp(4)
+    }
+
+    @Test
+    fun aboutHidesTheRecorderOutsideTestBuildsAndOffersSaveAfterARecording() {
+        showAbout(AboutState("0.1.4", 5, licences, testerTools = false))
+        assertEquals(0, rule.onAllNodesWithText("Record a test trace").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun aRecordedTraceCanBeSaved() {
+        showAbout(AboutState("0.1.4", 5, licences, trace = TraceState.Recorded(500, 50, 3.2)))
+        rule.onNodeWithText("Recorded 500 samples at about 50 per second; the strongest reached 3.2 g.")
+            .performScrollTo().assertExists()
+        rule.onNodeWithText("Save the trace").performScrollTo().assertExists()
     }
 }

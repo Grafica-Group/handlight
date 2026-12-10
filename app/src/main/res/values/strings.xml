@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Handlight</string>
-    <string name="how_it_works">Shake the phone firmly twice to turn the flashlight on or off, even with the screen off.</string>
+    <string name="how_it_works">Hold the phone like a drumstick and strike down twice, quickly, as if hitting a snare. The flashlight turns on, or off, even with the screen off or the app closed.</string>
     <string name="status_detecting_on">Shake detection is on</string>
     <string name="status_detecting_off">Shake detection is off</string>
     <string name="status_torch_on">The flashlight is on</string>
@@ -11,11 +11,10 @@
     <string name="action_stop_detection">Stop shake detection</string>
     <string name="action_torch_on">Turn the flashlight on</string>
     <string name="action_torch_off">Turn the flashlight off</string>
-    <string name="sensitivity_title">Sensitivity</string>
-    <string name="sensitivity_low">Low: only a hard shake</string>
-    <string name="sensitivity_medium">Medium</string>
-    <string name="sensitivity_high">High: a light shake (the default)</string>
-    <string name="sensitivity_very_high">Very high: a gentle shake is enough</string>
+    <string name="calibrated_at">Tuned to your strikes: reacts at %1$s g</string>
+    <string name="calibrated_default">Standard setting: reacts at %1$s g</string>
+    <string name="action_calibrate">Calibrate the shake</string>
+    <string name="action_about">About Handlight</string>
     <string name="pocket_guard_title">Pocket guard</string>
     <string name="pocket_guard_description">Ignore shakes while the top of the screen is covered, as in a pocket or bag.</string>
     <string name="pocket_guard_unavailable">This phone has no proximity sensor, so the pocket guard is not available.</string>
@@ -23,6 +22,43 @@
     <string name="channel_name">Shake detection</string>
     <string name="channel_description">Shows while Handlight is listening for shakes.</string>
     <string name="notification_title">Shake detection is on</string>
-    <string name="notification_text">Shake twice to turn the flashlight on or off.</string>
+    <string name="notification_text">Strike twice to turn the flashlight on or off.</string>
     <string name="notification_stop">Stop</string>
+
+    <string name="calibrate_title">Calibrate the shake</string>
+    <string name="calibrate_instructions">Hold the phone firmly, like a drumstick. Strike down twice, quickly, as if hitting a snare drum twice. Then hold still for a moment.</string>
+    <string name="calibrate_waiting">Waiting for two strikes…</string>
+    <string name="calibrate_harder">Strike a little harder: the strongest so far reached %1$s g, and a strike needs %2$s g.</string>
+    <string name="calibrate_one_strike">Only one strike was felt. Strike twice, about a quarter of a second apart.</string>
+    <string name="calibrate_no_threshold">Those strikes could not be told apart from other movement. Keep the hand still just before and after the two strikes, and try again.</string>
+    <string name="calibrate_done">Done. Your strikes reached %1$s and %2$s g, so Handlight now reacts at %3$s g.</string>
+    <string name="calibrate_no_sensor">This phone has no accelerometer, so it cannot be calibrated.</string>
+    <string name="action_calibrate_done">Done</string>
+    <string name="action_calibrate_again">Calibrate again</string>
+    <string name="action_calibrate_skip">Skip and use the standard setting</string>
+    <string name="action_calibrate_keep">Keep the current setting</string>
+
+    <string name="about_title">About Handlight</string>
+    <string name="about_version">Version %1$s (%2$d)</string>
+    <string name="about_how_title">How it works</string>
+    <string name="about_how">Handlight reads the phone\'s accelerometer and waits for two sharp strikes, between a tenth and half a second apart, with the hand still just before and after. Walking and running are a steady rhythm, so they do not count. A dropped phone falls freely before it lands, so strikes are ignored for a moment after a fall. A tap on a table is too short to count. With the pocket guard on, strikes are ignored while the proximity sensor is covered. Detection keeps running when you close the app, shown by its notification, until you stop it.</string>
+    <string name="about_keep_running">If detection stops when you close the app, your phone\'s battery manager may be stopping it. Allow Handlight to run in the background in the battery settings.</string>
+    <string name="action_battery_settings">Open battery settings</string>
+    <string name="about_privacy_title">Privacy</string>
+    <string name="about_privacy">Handlight collects no data. It has no internet permission, so nothing leaves the phone. Movement is read on the phone and forgotten. A test trace, if you record one, stays on the phone until you save or share it yourself.</string>
+    <string name="about_credits_title">Credits</string>
+    <string name="about_credits">Made by Grafica Group.</string>
+    <string name="about_licences_title">Open-source licences</string>
+    <string name="about_licences_intro">Handlight is built with these open-source components:</string>
+    <string name="action_read_licence">Read the Apache License 2.0</string>
+    <string name="licence_title">Apache License 2.0</string>
+    <string name="about_testers_title">For testers</string>
+    <string name="about_testers">Record ten seconds of the accelerometer while you strike twice, then save the trace and send it with your report. It helps tune Handlight to real hands.</string>
+    <string name="action_record_trace">Record a test trace</string>
+    <string name="action_save_trace">Save the trace</string>
+    <string name="trace_recording">Recording… strike twice now. %1$d s left.</string>
+    <string name="trace_recorded">Recorded %1$d samples at about %2$d per second; the strongest reached %3$s g.</string>
+    <string name="trace_saved">Trace saved.</string>
+    <string name="trace_not_saved">The trace could not be saved.</string>
+    <string name="action_back">Back</string>
 </resources>

@@ -1,0 +1,8 @@
+# Maven group (or group prefix ending in a dot) <TAB> component shown in About <TAB> licence
+# ci/licences.py checks that every group in the APK's runtime classpath matches a line here (Commission 2403).
+androidx.	Android Jetpack (AndroidX), including Jetpack Compose and Material 3	Apache License 2.0
+org.jetbrains.kotlin	Kotlin standard library	Apache License 2.0
+org.jetbrains.kotlinx	Kotlin coroutines and serialization	Apache License 2.0
+org.jetbrains	JetBrains Java annotations	Apache License 2.0
+org.jspecify	JSpecify annotations	Apache License 2.0
+com.google.guava	Guava ListenableFuture	Apache License 2.0

@@ -1,95 +1,171 @@
 #!/usr/bin/env python3
-"""tools/simulate_detector.py: a Python mirror of app/.../detect/ShakeDetector.kt, used to choose its
-parameters and to derive the expected counts in ShakeDetectorTest.kt. Run: python3 tools/simulate_detector.py
-Keep it in step with the Kotlin: same threshold, 3 strokes in 800 ms, rearm below 70 % of the threshold,
-70 ms between strokes, 1 s cooldown. Random cases use a fixed seed, so the figures repeat."""
-import math, random
+"""tools/simulate_detector.py: derives every expected count in the Kotlin detector tests from the Python
+mirror (tools/strike_detector.py), replaying the traces in app/src/test/resources/traces/ (written by
+tools/make_traces.py), and prints detection and false-fire rates.
 
-G = 9.80665
-SENSITIVITY = {'LOW': 3.2, 'MEDIUM': 2.6, 'HIGH': 2.0, 'VERY_HIGH': 1.6}
-# VERY_HIGH (Commission 2383): the lowest threshold whose re-arm level, 0.7 x 1.6 = 1.12 g, stays above
-# the rest band the Honor VNE-LX3 measured in C2379 (9.74 to 9.89 m/s2, 0.993 to 1.009 g).
+Run: python3 tools/simulate_detector.py [--hapt DIR]
+Exit 1 when a case differs from what the Kotlin tests expect, so a change to the mirror that the tests
+do not follow is caught here first.
 
+--hapt DIR: also replays the walking, upstairs and downstairs segments of the UCI «Smartphone-Based
+Recognition of Human Activities and Postural Transitions» raw data (DIR/RawData/acc_*.txt and labels.txt;
+a phone worn at the waist, 50 Hz, in g). That data is not in this repository: its licence forbids
+commercial use, and whether a Grafica Group portfolio app counts is not a technical question. Citation:
+Reyes-Ortiz, Oneto, Samà, Parra, Anguita, Transition-Aware Human Activity Recognition Using Smartphones,
+Neurocomputing, 2015.
+"""
+import glob
+import math
+import os
+import random
+import sys
 
-def detect(samples, th, peaks_req=3, win=0.8, gap=0.07, cool=1.0, rearm_fraction=0.7):
-    peaks, armed, last, n = [], True, None, 0
-    for t, x, y, z in samples:
-        g = math.sqrt(x * x + y * y + z * z) / G
-        if last is not None and t - last < cool:
-            continue
-        while peaks and t - peaks[0] > win:
-            peaks.pop(0)
-        if not armed:
-            if g < th * rearm_fraction:
-                armed = True
-            continue
-        if g >= th:
-            armed = False
-            if not peaks or t - peaks[-1] >= gap:
-                peaks.append(t)
-            if len(peaks) >= peaks_req:
-                peaks, last, n = [], t, n + 1
-    return n
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from strike_detector import (G, MS, DEFAULT_T, FLOOR_T, calibrate, count, count_v013,  # noqa: E402
+                             read_csv)
+
+TRACES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', 'src', 'test', 'resources',
+                      'traces')
 
 
-def shake(hz, amp_g, dur_s, period_s, phase=0.0):
-    return [(i * period_s, amp_g * G * math.sin(2 * math.pi * hz * i * period_s + phase), 0, G)
-            for i in range(int(dur_s / period_s))]
+def trace(name):
+    return read_csv(os.path.join(TRACES, f'{name}.csv'))
 
 
-def strokes(times_ms, peak_g, end_ms=2500):
-    return [(t / 1000, 0, 0, G * (peak_g if t in times_ms else 1.0)) for t in range(0, end_ms + 1, 20)]
+def rest(n=500, noise=0.3):
+    return [(i * 20 * MS, noise * math.sin(i * 1.7), noise * math.sin(i * 2.3), G + noise * math.sin(i * 3.1))
+            for i in range(n)]
 
 
-def detection_rates():
-    random.seed(1)
-    print('Detection of 0.6 s shakes, 3 to 6 Hz, random phase, amplitude threshold+0.4 to +1.5 g (300 each):')
-    for name, th in SENSITIVITY.items():
-        row = []
-        for period in (0.02, 0.04, 0.066):
-            ok = sum(detect(shake(random.uniform(3, 6), random.uniform(th + 0.4, th + 1.5), 0.6, period,
-                                  random.uniform(0, 2 * math.pi)), th) >= 1 for _ in range(300))
-            row.append(f'{1 / period:.0f} Hz {ok / 300:.0%}')
-        print(f'  {name:6} ' + ' · '.join(row))
+def tilt(n=500):
+    return [(i * 20 * MS, G * math.sin(i * 0.01), 0.0, G * math.cos(i * 0.01)) for i in range(n)]
 
 
-def test_cases():
-    print('Expected counts used by ShakeDetectorTest.kt:')
-    rest = [(i * 0.02, 0.3 * math.sin(i * 1.7), 0.3 * math.sin(i * 2.3), G + 0.3 * math.sin(i * 3.1)) for i in range(500)]
-    tilt = [(i * 0.02, G * math.sin(i * 0.01), 0, G * math.cos(i * 0.01)) for i in range(500)]
-    ring = [(i * 0.02, 0, 0, G * (5 if i in (10, 11, 13) else 1)) for i in range(100)]
-    m, h, low, vh = SENSITIVITY['MEDIUM'], SENSITIVITY['HIGH'], SENSITIVITY['LOW'], SENSITIVITY['VERY_HIGH']
-    cases = [
-        ('rest, HIGH', detect(rest, h), 0),
-        ('slow tilt, HIGH', detect(tilt, h), 0),
-        ('4 Hz 3.5 g shake at 50 Hz', detect(shake(4, 3.5, 0.6, 0.02), m), 1),
-        ('4 Hz 3.5 g shake at 25 Hz', detect(shake(4, 3.5, 0.6, 0.04), m), 1),
-        ('single 5 g jolt', detect(strokes([200], 5), m), 0),
-        ('ringing jolt', detect(ring, m), 0),
-        ('two strokes', detect(strokes([100, 260], 3.5), m), 0),
-        ('three strokes', detect(strokes([100, 260, 420], 3.5), m), 1),
-        ('strokes beyond the window', detect(strokes([100, 560, 1020], 3.5), m), 0),
-        ('six strokes in the cooldown', detect(strokes([100, 260, 420, 580, 740, 900], 3.5), m), 1),
-        ('second shake after cooldown', detect(strokes([100, 260, 420, 580, 740, 900, 1600, 1760, 1920], 3.5), m), 2),
-        ('2.3 g strokes, HIGH', detect(strokes([100, 260, 420], 2.3), h), 1),
-        ('2.3 g strokes, MEDIUM', detect(strokes([100, 260, 420], 2.3), m), 0),
-        ('3.0 g strokes, LOW', detect(strokes([100, 260, 420], 3.0), low), 0),
-        ('3.4 g strokes, LOW', detect(strokes([100, 260, 420], 3.4), low), 1),
-        ('rest, VERY_HIGH', detect(rest, vh), 0),
-        ('slow tilt, VERY_HIGH', detect(tilt, vh), 0),
-        ('1.8 g strokes, VERY_HIGH', detect(strokes([100, 260, 420], 1.8), vh), 1),
-        ('1.8 g strokes, HIGH', detect(strokes([100, 260, 420], 1.8), h), 0),
-        ('1.8 g strokes, LOW', detect(strokes([100, 260, 420], 1.8), low), 0),
-        ('1.4 g strokes, VERY_HIGH', detect(strokes([100, 260, 420], 1.4), vh), 0),
-    ]
+def fmt(x):
+    return 'None' if x is None else f'{x:.4f}'
+
+
+def cases():
+    """(name, got, expected): the expected values are the ones the Kotlin tests hold."""
+    out = []
+
+    def case(name, got, want):
+        out.append((name, got, want))
+
+    t2 = trace('two-strikes')
+    case('two strikes fire once', count(t2), 1)
+    case('RED two strikes, v0.1.3 rule (3 strokes)', count_v013(t2), 0)
+    case('two strikes at 25 Hz fire once', count(trace('two-strikes-25hz')), 1)
+    case('two strikes at 100 Hz fire once', count(trace('two-strikes-100hz')), 1)
+    one = trace('one-strike')
+    case('one strike does not fire', count(one), 0)
+    case('RED one strike, a detector that needs one strike', count(one, strikes_required=1), 1)
+    walk = trace('walking')
+    case('walking does not fire', count(walk), 0)
+    case('RED walking, rhythm guard off', count(walk, rhythm_guard=False), 6)
+    run = trace('running')
+    case('running does not fire', count(run), 0)
+    case('RED running, rhythm guard off', count(run, rhythm_guard=False), 3)
+    drop = trace('dropped')
+    case('a dropped phone does not fire', count(drop), 0)
+    case('RED dropped, free-fall guard off', count(drop, free_fall_guard=False), 1)
+    taps = trace('table-taps')
+    case('two taps on a table do not fire', count(taps), 0)
+    case('RED table taps, width guard off', count(taps, width_guard=False), 1)
+    windup = trace('two-strikes-windup')
+    case('a 1.9 g wind-up breaks the quiet at the default', count(windup), 0)
+    gentle = trace('two-strikes-gentle')
+    case('two 1.9 and 1.8 g strikes stay under the 2.0 g default', count(gentle), 0)
+    case('rest noise does not fire at the floor', count(rest(), FLOOR_T), 0)
+    case('a slow tilt does not fire at the floor', count(tilt(), FLOOR_T), 0)
+
+    th, refused = calibrate(t2)
+    case('calibration on two strikes: threshold', fmt(th), '2.0000')
+    case('calibration on two strikes: groups refused', refused, 0)
+    th, refused = calibrate(windup)
+    case('calibration on the wind-up: threshold', fmt(th), '2.5917')
+    case('the calibrated threshold fires once on the wind-up trace', count(windup, th), 1)
+    th, refused = calibrate(trace('two-strikes-100hz'))
+    case('calibration at 100 Hz: threshold', fmt(th), '2.0000')
+    th, refused = calibrate(one)
+    case('calibration refuses one strike: threshold', fmt(th), 'None')
+    case('calibration refuses one strike: groups refused', refused, 1)
+    th, refused = calibrate(gentle)
+    case('calibration on strikes under the floor: threshold', fmt(th), 'None')
+    case('calibration on strikes under the floor: groups refused', refused, 0)
+    return out
+
+
+def gesture(rng, rate, peak_lo=2.2, peak_hi=5.0, recoil=(0.1, 0.5)):
+    """A random double strike, the model of tools/make_traces.py with random peaks, gap, downswing and a
+    recoil after the second strike; samples at `rate` Hz with 10 % timing jitter."""
+    p1, p2 = rng.uniform(peak_lo, peak_hi), rng.uniform(peak_lo, peak_hi)
+    gap, down, rc = rng.uniform(0.15, 0.45), rng.uniform(0.3, 0.8), rng.uniform(*recoil)
+
+    def hit(t, at, pk):
+        r = 0.0
+        if at - 0.11 <= t < at - 0.01:
+            r -= down * math.sin(math.pi * (t - at + 0.11) / 0.1)
+        if at <= t < at + 0.06:
+            r += (pk - 1) * math.sin(math.pi * (t - at) / 0.06)
+        return r
+
+    def fn(t):
+        v = hit(t, 1.0, p1) + hit(t, 1.0 + gap, p2)
+        at = 1.0 + gap + 0.08
+        if at <= t < at + 0.15:
+            v += rc * math.sin(math.pi * (t - at) / 0.15)
+        return v
+
+    out, t = [], rng.uniform(0, 0.02)
+    while t < 3.0:
+        v = 1 + fn(t)
+        out.append((int(t * 1e9), (v + rng.gauss(0, .02)) * G, (0.15 + rng.gauss(0, .02)) * G,
+                    (0.2 + rng.gauss(0, .02)) * G))
+        t += (1 / rate) * (1 + rng.uniform(-0.1, 0.1))
+    return out
+
+
+def rates():
+    rng = random.Random(3)
+    print('Double strikes caught at the 2.0 g default (300 random gestures per cell, peaks 2.2 to 5 g, gaps '
+          '150 to 450 ms, a 0.1 to 0.5 g recoil, 10 % timing jitter):')
+    for rate in (25, 50, 100):
+        ok = sum(count(gesture(rng, rate)) == 1 for _ in range(300))
+        print(f'  {rate:3} Hz: {ok / 300:.0%}')
+
+
+def hapt(d):
+    labels = [line.split() for line in open(os.path.join(d, 'RawData', 'labels.txt'))]
+    names = {1: 'walking', 2: 'upstairs', 3: 'downstairs'}
+    segs = {k: [] for k in names}
+    for f in sorted(glob.glob(os.path.join(d, 'RawData', 'acc_exp*.txt'))):
+        exp = int(os.path.basename(f)[7:9])
+        rows = [tuple(map(float, line.split())) for line in open(f)]
+        for e, _, act, a, b in labels:
+            if int(e) == exp and int(act) in segs:
+                segs[int(act)].append([(i * 20 * MS, x * G, y * G, z * G)
+                                       for i, (x, y, z) in enumerate(rows[int(a):int(b) + 1])])
+    print('False fires on UCI HAPT raw data (waist-worn phone, 50 Hz; not in this repository):')
+    for k, name in names.items():
+        minutes = sum(len(s) for s in segs[k]) * 0.02 / 60
+        row = ' · '.join(f'{th} g: {sum(count(s, th) for s in segs[k])}' for th in (1.6, 1.8, 2.0, 2.5))
+        off = sum(count(s, DEFAULT_T, rhythm_guard=False) for s in segs[k])
+        print(f'  {name:10} {minutes:5.1f} min, {len(segs[k])} segments: {row} · 2.0 g, rhythm guard off: {off}')
+
+
+def main(argv):
+    rates()
+    if len(argv) == 2 and argv[0] == '--hapt':
+        hapt(argv[1])
+    print('Expected values used by the Kotlin tests:')
     bad = 0
-    for name, got, want in cases:
-        flag = 'ok ' if got == want else 'BAD'
-        bad += got != want
-        print(f'  {flag} {name}: {got} (test expects {want})')
-    return bad
+    for name, got, want in cases():
+        ok = got == want
+        bad += not ok
+        print(f'  {"ok " if ok else "BAD"} {name}: {got} (tests expect {want})')
+    return 1 if bad else 0
 
 
 if __name__ == '__main__':
-    detection_rates()
-    raise SystemExit(1 if test_cases() else 0)
+    raise SystemExit(main(sys.argv[1:]))
