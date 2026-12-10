@@ -76,6 +76,8 @@ sweep screenshots
 adb shell cmd uimode night yes
 launch; shot calibrate
 tap "Skip and use the standard setting"
+# The skip is written with apply(), asynchronously; launch force-stops at once, which lost it in run 48624490854.
+sleep 3
 launch; shot dark
 adb shell cmd uimode night no
 launch; shot light

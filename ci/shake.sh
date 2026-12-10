@@ -110,20 +110,33 @@ kill_app() { # force-stop, and prove the process is gone, so the restart reads s
 prefs() { adb shell run-as $pkg cat shared_prefs/settings.xml 2>/dev/null || echo "(no settings.xml)"; }
 service_running() { adb shell dumpsys activity services $pkg | grep -q "ServiceRecord.*ShakeService"; }
 in_recents() { adb shell dumpsys activity recents | grep -q "$pkg"; }
-remove_task() { # closes the app as a user does: Home, the recent apps, swipe the card away; then proves it is gone
+remove_task() { # closes the app as a user does: Home, the recent apps, swipe the card away; proves it is gone
+  # Run 48624490854: the same swipe cleared the task at once for this build and failed three times for the
+  # red one, so the gesture varies, then the launcher's delete key on the focused card, then `am stack remove`.
+  # The method is printed; the red's own log must show the service stopped by the system, not a killed process.
   adb shell input keyevent KEYCODE_HOME; sleep 2
   in_recents || fail "the app's task is not in the recent apps before the swipe, so the swipe would test nothing"
-  for i in 1 2 3; do
-    adb shell input keyevent KEYCODE_APP_SWITCH; sleep 3
-    dump
-    adb exec-out screencap -p > "$out/recents-$i.png" || true
-    adb shell input swipe 540 1300 540 150 250; sleep 2
-    adb shell input keyevent KEYCODE_HOME; sleep 2
-    if ! in_recents; then echo "recents: the task is gone after swipe $i"; return 0; fi
-    echo "recents: the task is still listed after swipe $i"
+  local tid method
+  tid=$(adb shell dumpsys activity recents | grep -o "Task{[0-9a-f]* #[0-9]* type=standard A=[0-9]*:$pkg" | head -1 | sed 's/.* #\([0-9]*\) .*/\1/')
+  echo "recents: the task id is $tid"
+  for method in swipe-250 swipe-120 swipe-600 delete-key stack-remove; do
+    case $method in
+      swipe-*)
+        adb shell input keyevent KEYCODE_APP_SWITCH; sleep 4
+        adb exec-out screencap -p > "$out/recents-$method.png" || true
+        adb shell input swipe 540 1200 540 60 "${method#swipe-}" ;;
+      delete-key)
+        adb shell input keyevent KEYCODE_APP_SWITCH; sleep 4
+        adb shell input keyevent KEYCODE_DEL ;;
+      stack-remove)
+        echo "am stack remove $tid: $(adb shell am stack remove "$tid" 2>&1 | tr -d '\r')" ;;
+    esac
+    sleep 2; adb shell input keyevent KEYCODE_HOME; sleep 2
+    if ! in_recents; then echo "recents: the task is gone after $method"; removed_by=$method; return 0; fi
+    echo "recents: the task is still listed after $method"
   done
   adb shell dumpsys activity recents > "$out/recents.txt"
-  fail "the app's task stayed in the recent apps after three swipes"
+  fail "the app's task stayed in the recent apps after every method"
 }
 # shake_case NAME CMD...: runs one injection, then reads how many torch on and off events it caused
 shake_case() {
@@ -308,8 +321,10 @@ lack(r"shake: two strikes", "a fire on four strokes", w)
 w = window("trusted sensor, covered")
 lack(r"shake: two strikes", "a fire while covered", w)
 EOF
+green_removed_by=$removed_by
 echo "=== the stopWithTask build (the red for the swipe) ==="
 install "$stopwithtask_apk"
+adb logcat -c
 launch
 tap "Skip and use the standard setting"
 expect_screen "Standard setting: reacts at 2.0 g"
@@ -317,8 +332,15 @@ c prox 5
 start_detection
 shake_case "stopWithTask build, before the swipe, on" strikes 3.0 2; expect "the red build works before the swipe" 1 0; cooldown
 shake_case "stopWithTask build, before the swipe, off" strikes 3.0 2; expect "the red build works before the swipe, off" 0 1; cooldown
+mark "stopWithTask build, the swipe"
 remove_task
 sleep 2
+adb logcat -d -s Handlight:I HandlightCI:I > "$out/stopwithtask-log.txt"
+sed -n '/case: stopWithTask build, the swipe/,$p' "$out/stopwithtask-log.txt" | grep -q "destroy: detection stops" ||
+  fail "after the swipe the red build's log has no «destroy: detection stops»: the service was not stopped with its task"
+pid=$(adb shell pidof $pkg | tr -d '\r' || true)
+echo "red build after the swipe: the service logged its destroy; the app's process is ${pid:-gone}"
+echo "removal: this build by $green_removed_by, the red build by $removed_by"
 if service_running; then fail "the stopWithTask build's service survived the swipe: the swipe did not remove the task"; fi
 shake_case "stopWithTask build, after the swipe" strikes 3.0 2
 if [ "$d_on" != 0 ]; then fail "the stopWithTask build still toggled after the swipe, so the swipe check cannot fail"; fi
