@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Reads an APK with aapt2 and checks its package, target SDK, min SDK, that it is debug-signed
-# and debuggable, and, when LABEL is given, its application label (the launcher name).
-# Usage: ci/assert-apk.sh APK PACKAGE TARGET_SDK MIN_SDK [LABEL]
+# Reads an APK with aapt2 and checks its package, target SDK, min SDK, that it is debuggable, its signer,
+# and, when LABEL is given, its application label (the launcher name).
+# The signer: with SIGNER_SHA256 set in the environment, the signer's certificate SHA-256 must equal it (the
+# persistent key, Commission 2408); without it, the signer must be an Android Debug key.
+# Usage: [SIGNER_SHA256=hex] ci/assert-apk.sh APK PACKAGE TARGET_SDK MIN_SDK [LABEL]
 # Exit 0 when every field matches, 1 when one does not, 2 on usage or a missing tool.
 set -u
 apk=${1:?apk}; pkg=${2:?package}; target=${3:?target}; min=${4:?min}; label=${5:-}
@@ -24,6 +26,12 @@ cert=$("$apksigner" verify --verbose --print-certs "$apk" 2>&1); signer_rc=$?
 # v1-only APKs print «Signer #1 certificate DN:», v2+ «V2 Signer: certificate DN:» (CI run 48307443584).
 dn=$(printf '%s\n' "$cert" | sed -n 's/^.*[Ss]igner.*certificate DN: //p' | head -1)
 check "apksigner verify" 0 "$signer_rc"
-check "debug signer (CN=Android Debug in the DN)" yes "$(case "$dn" in *"CN=Android Debug"*) echo yes;; *) echo no;; esac)"
+if [ -n "${SIGNER_SHA256:-}" ]; then
+  digest=$(printf '%s\n' "$cert" | sed -n 's/^.*[Ss]igner.*certificate SHA-256 digest: //p' | head -1)
+  want=$(printf '%s' "$SIGNER_SHA256" | tr -d ': ' | tr 'A-F' 'a-f')
+  check "signer certificate SHA-256" "$want" "${digest:-none}"
+else
+  check "debug signer (CN=Android Debug in the DN)" yes "$(case "$dn" in *"CN=Android Debug"*) echo yes;; *) echo no;; esac)"
+fi
 [ -n "$dn" ] && echo "     DN: $dn" || { echo "     apksigner said:"; printf '%s\n' "$cert" | head -15 | sed 's/^/       /'; }
 exit $fail

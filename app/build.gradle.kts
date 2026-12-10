@@ -18,12 +18,37 @@ android {
         applicationId = "group.grafica.shakelight"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.1.4"
+        versionCode = 6
+        versionName = "0.1.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // The persistent signing key (Commission 2408). Only CI's APK job sets HANDLIGHT_KEYSTORE_FILE, decoded from
+    // the repository's secrets; every other build (a pull request, the emulator jobs, a local build) keeps the
+    // throwaway debug key. When the file is named, a missing password or alias stops the build rather than
+    // falling back to the debug key.
+    val persistentKeystore = providers.environmentVariable("HANDLIGHT_KEYSTORE_FILE").orNull
+    if (persistentKeystore != null) {
+        fun required(name: String): String =
+            providers.environmentVariable(name).orNull?.takeIf { it.isNotEmpty() }
+                ?: throw GradleException("HANDLIGHT_KEYSTORE_FILE is set but $name is empty or missing")
+        signingConfigs {
+            create("persistent") {
+                storeFile = file(persistentKeystore)
+                storeType = "pkcs12"
+                storePassword = required("HANDLIGHT_KEYSTORE_PASSWORD")
+                keyAlias = required("HANDLIGHT_KEY_ALIAS")
+                keyPassword = required("HANDLIGHT_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (persistentKeystore != null) {
+                signingConfig = signingConfigs.getByName("persistent")
+            }
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

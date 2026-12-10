@@ -192,7 +192,7 @@ echo "=== this build ==="
 install "$new_apk"
 version=$(adb shell dumpsys package $pkg | grep -m1 -o 'versionName=[^ ]*' | tr -d '\r')
 echo "$version"
-[ "$version" = "versionName=0.1.4" ] || fail "this build is not 0.1.4"
+[ "$version" = "versionName=0.1.5" ] || fail "this build is not 0.1.5"
 adb logcat -c
 
 echo "--- first start: calibration ---"

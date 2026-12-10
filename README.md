@@ -4,7 +4,7 @@ An Android app that turns the flashlight on and off when you shake the phone. It
 
 Kotlin · Jetpack Compose · Material 3 · minSdk 26 (Android 8.0) · targetSdk 37 (Android 17)
 
-> **Status, 10 December 2026.** v0.1.4 replaces the shake with a **double strike**: hold the phone like a drumstick and strike down twice, as if hitting a snare. The app builds, its unit tests replay synthetic accelerometer traces, and on the CI emulator injected strikes calibrate the app and toggle the emulated flash, also after the app is swiped away. No real hand's strike has been recorded or measured yet, and v0.1.4 has not met a phone (see [Verified and not verified](#verified-and-not-verified)).
+> **Status, 10 December 2026.** v0.1.4 replaces the shake with a **double strike**: hold the phone like a drumstick and strike down twice, as if hitting a snare. The app builds, its unit tests replay synthetic accelerometer traces, and on the CI emulator injected strikes calibrate the app and toggle the emulated flash, also after the app is swiped away. No real hand's strike has been recorded or measured yet, and the double strike has not met a phone (see [Verified and not verified](#verified-and-not-verified)). v0.1.5 changes only the signature: it is the first build signed by one persistent key, so later versions install over it.
 
 | First start: calibration | Dark | Light | Detection on | Notification | About | Largest font |
 |---|---|---|---|---|---|---|
@@ -14,7 +14,10 @@ The screenshots come from the CI emulator, an Android 15 Pixel 6 profile. That e
 
 ## Try it
 
-The app is not on Google Play. A ready-made test build is attached to the release [v0.1.4](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.4): the file `handlight-v0.1.4-debug.apk`, built by this repository's CI. Its size and sha256 are in the release notes. Inside the app, **About Handlight** shows version 0.1.4 (5).
+The app is not on Google Play. A ready-made test build is attached to the release [v0.1.5](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.5): the file `handlight-v0.1.5-debug.apk`, built by this repository's CI. Its size, sha256 and signer are in the release notes. Inside the app, **About Handlight** shows version 0.1.5 (6).
+
+v0.1.5 (Commission 2408):
+- **One signing key from now on.** CI signs the test build with a persistent key kept in the repository's secrets, so later versions install over v0.1.5 and keep its settings. Android refuses v0.1.5 over v0.1.4 or earlier, once: uninstall the old one first (its settings go with it). Nothing else changed.
 
 v0.1.4 (Commission 2403):
 - **The gesture is two strikes**, between a tenth and half a second apart, with the hand still just before and after. v0.1.3 needed three strokes within 0.8 s, which a double strike does not give.
@@ -22,14 +25,14 @@ v0.1.4 (Commission 2403):
 - **Detection keeps running when you close the app**, including swiping it away from the recent apps, until you stop it. This was already so; v0.1.4 proves it in CI.
 - **An About screen**: version, how it works, privacy, credits, open-source licences, and for testers a recorder that saves ten seconds of the accelerometer as a CSV file.
 
-Each CI build carries a different debug signature, so Android refuses v0.1.4 over an earlier version: uninstall the old one first (its settings go with it).
+Up to v0.1.4 each CI build carried a different debug signature, so Android refused each over an earlier version.
 
 v0.1.3 added a fourth sensitivity step, Very high. v0.1.2 fixed shake detection on phones whose proximity sensor reads «near» while uncovered (an Honor VNE-LX3 reported 0 in every reading). The app was called Shake Light until v0.1.0, and this repository was `shake-light`; GitHub forwards the old links.
 
 ### On an Android phone (Android 8.0 or later)
 
-1. On the phone, open [the release page](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.4) in Chrome or another browser.
-2. Under **Assets**, tap `handlight-v0.1.4-debug.apk`. The browser may warn that this type of file can harm your device; choose to download it anyway.
+1. On the phone, open [the release page](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.5) in Chrome or another browser.
+2. Under **Assets**, tap `handlight-v0.1.5-debug.apk`. The browser may warn that this type of file can harm your device; choose to download it anyway.
 3. Open the downloaded file: tap the download notification, or find it in the Files or Downloads app. Android will say that the browser is not allowed to install unknown apps. Tap **Settings**, switch on **Allow from this source**, then go back and tap **Install**. The wording differs slightly between phone makers.
 4. If Google Play Protect warns that the app is unknown to it, look for the option to install anyway (often under **More details**). This happens because the app is not from Play.
 5. Open **Handlight**. It opens on **Calibrate the shake**. Hold the phone firmly, like a drumstick, and strike down twice, quickly, as if hitting a snare drum twice; then hold still. The screen says how strong your strikes were and the level Handlight will react at. Tap **Done**. (If it asks you to strike harder, or says it felt one strike only, try again.)
@@ -47,7 +50,7 @@ When you are done:
 - Tap **Stop** in the notification, or **Stop shake detection** in the app.
 - To uninstall, press and hold the Handlight icon, tap **App info**, then **Uninstall**. On most phones, Settings › Apps › Handlight › Uninstall also works.
 - Switch the browser's **Allow from this source** back off: Settings › Apps › your browser › Install unknown apps. On some phones it is under Special app access; searching Settings for «install unknown apps» finds it.
-- A later test build may be signed differently. If Android refuses to install it over this one, uninstall this one first.
+- Test builds from v0.1.5 on share one signing key and install over each other. Over v0.1.4 or earlier, uninstall the old one first.
 
 ### On a Mac, with Android's emulator
 
@@ -65,7 +68,7 @@ Steps:
 2. Open the `.dmg` and drag Android Studio into Applications. On first launch, accept the setup wizard's standard install; it downloads the Android SDK and the emulator.
 3. On the welcome screen, choose **More Actions › Virtual Device Manager**, then create a virtual device: pick a phone profile (for example Pixel 6), then a system image (Android 8.0 or later; a recent one is best), then **Finish** ([Google's steps](https://developer.android.com/studio/run/managing-avds)). On an Apple-silicon Mac, pick an image whose ABI is **arm64-v8a**. If the image shows a download icon, click it, accept the licence and wait for it to finish.
 4. Start the virtual device and wait for its home screen.
-5. Download `handlight-v0.1.4-debug.apk` from [the release](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.4) on the Mac and drag the file onto the emulator window to install it.
+5. Download `handlight-v0.1.5-debug.apk` from [the release](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.5) on the Mac and drag the file onto the emulator window to install it.
 6. Open **Handlight** in the emulator.
 
 What you will see: the emulator has no flashlight. The screen says **This phone has no flashlight**, and the **Turn the flashlight on** button is greyed out. That is expected, not a fault. You can skip the calibration, try **Start shake detection**, the notification and its **Stop** button, the About screen, and switching the pocket guard on and off.
@@ -157,7 +160,7 @@ The project builds in GitHub Actions; you do not need a local SDK to read the re
 | Job | What it runs |
 |---|---|
 | Unit tests and lint | `testDebugUnitTest lintDebug`: the detector replaying traces, calibration, the trace format, pocket guard, sampling policy, palette contrast (40 tests, one of them replaying a file the app's own recorder wrote on the emulator). Each guard's test plants its own red: the same trace through a detector with that guard off must fire. Then `ci/licences.py` checks that every Maven group in the APK's runtime classpath is in the About screen's licence list, after first failing on a list without `androidx.`. Then `tools/simulate_detector.py` must agree with every expected count. |
-| Debug APK | `assembleDebug`. Then `ci/assert-apk.sh` reads the APK with `aapt2` and `apksigner`: package, target and min SDK, label, debuggable, and the debug signer. The step first runs it with a wrong target SDK and with the old label «Shake Light», and fails unless both are refused. It also reads the v0.1.0 release APK and checks that it is still labelled Shake Light. The APK is uploaded as the `handlight-debug-apk` artefact. |
+| Debug APK | `assembleDebug`. Then `ci/assert-apk.sh` reads the APK with `aapt2` and `apksigner`: package, target and min SDK, label, debuggable, and the signer: on a push, the persistent key's certificate SHA-256, decoded from the repository's secrets (an empty secret fails the step); on a pull request, which gets no secrets, the debug key. The step first runs it with a wrong target SDK and with the old label «Shake Light», and fails unless both are refused; it also reads the v0.1.4 release APK and fails unless its debug signer is refused. It also reads the v0.1.0 release APK and checks that it is still labelled Shake Light. The APK is uploaded as the `handlight-debug-apk` artefact. |
 | Double strike to torch (emulator) | `ci/shake.sh` on an Android 15 emulator with an emulated back camera and flash. `ci/console.py` injects strikes through the emulator console, and the camera service's own log counts the torch turning on and off. v0.1.1 from its release keeps C2379's control (proximity far toggles) and red (proximity 0 does not). This build: on first start, a 1.8 g strike asks for harder strikes and two 3.5 g strikes calibrate it to 2.1 g. Then two 3.0 g strikes turn the torch on and off with proximity 0; one strike (the red), two 1.9 g strikes and v0.1.3's four-stroke shake do nothing, each read in its own log window to show it arrived and was refused. The calibration survives a killed process; a copy of this build with the calibration's write patched out must lose it. Detection survives the app being swiped away from the recent apps; a copy patched to `stopWithTask="true"` must lose it on the same swipe. The pocket guard still blocks covered strikes, the screen off still works, and the test-trace recorder's file replays through the Python mirror as one double strike. The evidence is uploaded as `shake-evidence`. |
 | Instrumented tests (emulator) | Android 15 emulator (17 tests): the screens' semantics and 48 dp targets (with a 30 dp negative control), calibration's and About's texts, and the real foreground service started and stopped both ways. Also captures the screenshots above. |
 
@@ -175,7 +178,7 @@ To build locally you need JDK 17 and the Android SDK with the platform `android-
 
 | Verified, in CI | Not verified |
 |---|---|
-| The build, the APK's manifest values and its debug signature | A real hand's double strike turning the flashlight on, on any phone |
+| The build, the APK's manifest values and its signer | A real hand's double strike turning the flashlight on, on any phone |
 | The detector and calibration on synthetic traces, with each guard's red | The models behind the traces: strike shape, wind-up, recoil, walking, a drop, a tap |
 | Injected strikes calibrating the app and toggling the emulated flash | False fires in a hand or a pocket (the walking figures are from a waist) |
 | Detection after the app is swiped away from the recent apps | Detection after closing the app on phones whose maker kills background apps (Honor's App launch, Xiaomi, Samsung's battery settings) |
@@ -207,7 +210,7 @@ None of this has been done; the account, the money and the signing key belong to
 
 1. **A Play Console developer account.** «There is a US$25 one-time registration fee.» ([Play Console Help](https://support.google.com/googleplay/android-developer/answer/6112435)) Identity verification is also required.
 2. **Closed testing first, on a personal account.** «Developers with personal accounts created after November 13, 2023, must run a closed test … with a minimum of 12 testers who have been opted in continuously for at least 14 days» before production access ([Play Console Help](https://support.google.com/googleplay/android-developer/answer/14151465)). An organisation account avoids this, but it needs a D-U-N-S number, a free company identifier from Dun & Bradstreet.
-3. **A release signing key and Play App Signing.** The CI's APK is debug-signed and cannot be published. A release needs an upload key kept by the owner, and an Android App Bundle (`bundleRelease`), whose shrunk build has not been run yet.
+3. **A release signing key and Play App Signing.** The CI's APK is a debuggable build, signed since v0.1.5 by a persistent key kept in the repository's secrets, and cannot be published. Whether that key also becomes the Play upload key is the owner's decision. A release needs an upload key kept by the owner, and an Android App Bundle (`bundleRelease`), whose shrunk build has not been run yet.
 4. **Target API.** New apps and updates must target Android 16 (API 36) or higher since 31 August 2026 ([policy](https://developer.android.com/google/play/requirements/target-sdk)). This app targets 37.
 5. **The foreground service declaration.** In the Play Console's App content page, declare the `specialUse` type with a description and a short video of the shake-to-toggle feature. Google can reject a `specialUse` reason it finds unconvincing. That is the main approval risk.
 6. **Battery visibility risk.** Play's Android vitals track excessive partial wake locks, and poor vitals can lower an app's visibility in the store. Detection holds one for as long as it is on, so both the listing and the app should present detection as something to switch on when needed.
