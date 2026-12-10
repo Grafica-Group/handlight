@@ -59,7 +59,7 @@ fun AboutScreen(
             .padding(horizontal = 24.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        LinkRow("‹ " + stringResource(R.string.action_back), onBack)
+        LinkRow("‹ " + stringResource(R.string.action_back), onBack, chevron = false)
         Text(
             text = stringResource(R.string.about_title),
             style = MaterialTheme.typography.headlineMedium,
@@ -131,7 +131,7 @@ fun LicenceScreen(text: String, onBack: () -> Unit, modifier: Modifier = Modifie
             .padding(horizontal = 24.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        LinkRow("‹ " + stringResource(R.string.action_back), onBack)
+        LinkRow("‹ " + stringResource(R.string.action_back), onBack, chevron = false)
         Text(
             text = stringResource(R.string.licence_title),
             style = MaterialTheme.typography.headlineMedium,

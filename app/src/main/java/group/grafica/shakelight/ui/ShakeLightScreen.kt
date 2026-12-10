@@ -185,7 +185,7 @@ fun ShakeLightScreen(
 
 /** A full-width row that opens another screen: a list item, not a call to action. */
 @Composable
-internal fun LinkRow(text: String, onClick: () -> Unit) {
+internal fun LinkRow(text: String, onClick: () -> Unit, chevron: Boolean = true) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -199,7 +199,7 @@ internal fun LinkRow(text: String, onClick: () -> Unit) {
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.weight(1f),
         )
-        Text(text = "›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+        if (chevron) Text(text = "›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
     }
 }
 

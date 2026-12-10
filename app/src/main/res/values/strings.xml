@@ -16,7 +16,7 @@
     <string name="action_calibrate">Calibrate the shake</string>
     <string name="action_about">About Handlight</string>
     <string name="pocket_guard_title">Pocket guard</string>
-    <string name="pocket_guard_description">Ignore shakes while the top of the screen is covered, as in a pocket or bag.</string>
+    <string name="pocket_guard_description">Ignore strikes while the top of the screen is covered, as in a pocket or bag.</string>
     <string name="pocket_guard_unavailable">This phone has no proximity sensor, so the pocket guard is not available.</string>
     <string name="notifications_denied">Notifications are off for Handlight, so its notification and Stop button are hidden. Stop detection here, or turn notifications on in Settings.</string>
     <string name="channel_name">Shake detection</string>
