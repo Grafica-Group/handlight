@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Session** | From 10/12/2026 14:58 to 15:25 CST. Claude Code headless in `~/proyectos/shake-light`, Opus 5.5, on PM 12.10.03. Plan row 15.4. |
+| **Session** | From 10/12/2026 14:58 to 15:27 CST. Claude Code headless in `~/proyectos/shake-light`, Opus 5.5, on PM 12.10.03. Plan row 15.4. |
 | **Outcome** | **DONE AND MEASURED.** One PKCS12 keystore with one key; its file and passwords are Actions secrets in Grafica-Group/handlight; CI's APK job signs with it and refuses to run when a secret is missing; [v0.1.5](https://github.com/Grafica-Group/handlight/releases/tag/v0.1.5) is the first build signed by it. |
 | **Luis's acts** | 1. Store the two files of `~/Desktop/handlight-signing-key-for-1password` in 1Password, then delete the folder. 2. On his Honor, uninstall Handlight (v0.1.4) and install v0.1.5: the last uninstall; later versions install over it. 3. Decide whether this key also becomes the Play upload key (not done: Play Console is his). 4. Optional: delete the branch `c2408-red-misspelled-secrets`, kept as the red's evidence. |
 | **Commits** | `af99d3e` signing and v0.1.5; `6e5fb3a` the alias out of the secrets (method failure 1); red branch commit `9abf222` |
@@ -19,6 +19,7 @@
 
 - **keytool from a portable JDK.** Temurin 17.0.21.1+2 for aarch64 was downloaded from Adoptium into a throwaway temp folder, its sha256 checked against Adoptium's (`2a88ccb0…2109`, OK), used, and deleted with the folder. Nothing was installed. Ruled out: openssl's PKCS12 (further from «with keytool», and a compatibility risk with the JDK that reads it in CI); generating the key in CI (the repository is public and the key would leave a runner).
 - **What CI signs is the build type every release has been: debug.** Only the APK job signs it with the persistent key. Ruled out: switching the release to `assembleRelease` (R8 and the release build have never run on this app, and About › For testers exists only in debug; that is a behaviour change this commission did not ask for). The shake and instrumented jobs and pull requests keep the throwaway debug key.
+- **Checklist pass:** none, as commissioned: a signing change to the CI release, no design change, so the Design Reviewer Checklist has nothing to read.
 - **The standard** (`standards/STANDARD_Website_Design_and_Build.md`) was read. DS29 and DS30 are about web pages and do not apply to a signing change. The nearest rule is BU15, a key kept in Gráfica's own place: here the repository's secrets and Luis's 1Password.
 
 ## 1. The keystore and the secrets
@@ -65,4 +66,4 @@ Filed: PARA none · Drive none · Asana none · claude.ai none · gestion: a poi
 
 PARA: none - the deposit is this project's own report in shake-light/reports/; gestion holds only the pointer
 
-Deposit bytes above this line: 9178 · sha256 above this line: 0be069cb5caff017b6f22ddfc053e2a11adec10d3e614ef1c441a9078137d75e
+Deposit bytes above this line: 9331 · sha256 above this line: a06df0cffa581d07527b418e1218eabfab07d4fbb3e8e71fae3f117ce9b00399
