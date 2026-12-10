@@ -68,8 +68,8 @@ jobs:
       - name: The persistent signing key from the repository's secrets
         if: github.event_name != 'pull_request'
         env:
-          KEYSTORE_BASE64: ${{ secrets.HANDLIGHT_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.HANDLIGHT_KEYSTORE_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.HANDLIGHT_KEYSTOR_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.HANDLIGHT_KEYSTORE_PASWORD }}
           KEY_PASSWORD: ${{ secrets.HANDLIGHT_KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.HANDLIGHT_KEY_ALIAS }}
         run: |
@@ -83,7 +83,7 @@ jobs:
           echo "HANDLIGHT_KEYSTORE_FILE=$RUNNER_TEMP/handlight.keystore" >> "$GITHUB_ENV"
       - run: ./gradlew --no-daemon assembleDebug
         env:
-          HANDLIGHT_KEYSTORE_PASSWORD: ${{ secrets.HANDLIGHT_KEYSTORE_PASSWORD }}
+          HANDLIGHT_KEYSTORE_PASSWORD: ${{ secrets.HANDLIGHT_KEYSTORE_PASWORD }}
           HANDLIGHT_KEY_PASSWORD: ${{ secrets.HANDLIGHT_KEY_PASSWORD }}
           HANDLIGHT_KEY_ALIAS: ${{ secrets.HANDLIGHT_KEY_ALIAS }}
       - name: Remove the decoded keystore
