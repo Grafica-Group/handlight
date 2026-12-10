@@ -93,7 +93,7 @@ jobs:
           if-no-files-found: error
 
   shake:
-    name: Shake to torch with injected shakes (emulator)
+    name: Double strike to torch with injected strikes (emulator)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -109,22 +109,36 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew --no-daemon assembleDebug
-      - name: Build the same app without the sensitivity's write (the red for the restart check)
+      - name: Build two reds of the same app, without the calibration's write and stopping with its task
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/handlight-new.apk"
           python3 - <<'PY'
           p = 'app/src/main/java/group/grafica/shakelight/settings/SettingsStore.kt'
           s = open(p).read()
-          old = 'fun setSensitivity(value: Sensitivity) = prefs.edit().putString(KEY_SENSITIVITY, value.name).apply()'
+          old = 'fun saveCalibration(thresholdG: Double, peaksG: Pair<Double, Double>) = prefs.edit().putFloat(KEY_THRESHOLD, thresholdG.toFloat()).putFloat(KEY_PEAK_HIGH, peaksG.first.toFloat()).putFloat(KEY_PEAK_LOW, peaksG.second.toFloat()).putBoolean(KEY_OFFERED, true).apply()'
           if s.count(old) != 1:
               raise SystemExit('the write to patch out is not in SettingsStore.kt; the red would test nothing')
-          open(p, 'w').write(s.replace(old, 'fun setSensitivity(value: Sensitivity) { state.value = state.value.copy(sensitivity = value) }'))
+          new = ('fun saveCalibration(thresholdG: Double, peaksG: Pair<Double, Double>) { state.value = state.value.copy('
+                 'thresholdG = thresholdG, calibrated = true, calibrationOffered = true, calibratedPeaksG = peaksG) }')
+          open(p, 'w').write(s.replace(old, new))
           PY
           git diff --stat
           ./gradlew --no-daemon assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/handlight-nopersist.apk"
           git checkout -- app/src/main/java/group/grafica/shakelight/settings/SettingsStore.kt
-          sha256sum "$RUNNER_TEMP"/handlight-new.apk "$RUNNER_TEMP"/handlight-nopersist.apk
+          python3 - <<'PY'
+          p = 'app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          old = 'android:foregroundServiceType="specialUse">'
+          if s.count(old) != 1:
+              raise SystemExit('the service element to patch is not in the manifest; the red would test nothing')
+          open(p, 'w').write(s.replace(old, 'android:foregroundServiceType="specialUse"\n            android:stopWithTask="true">'))
+          PY
+          git diff
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/handlight-stopwithtask.apk"
+          git checkout -- app/src/main/AndroidManifest.xml
+          sha256sum "$RUNNER_TEMP"/handlight-new.apk "$RUNNER_TEMP"/handlight-nopersist.apk "$RUNNER_TEMP"/handlight-stopwithtask.apk
       - name: Fetch the v0.1.1 release APK and compare signers
         run: |
           old=$RUNNER_TEMP/handlight-v0.1.1-debug.apk
@@ -142,7 +156,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
-          script: ci/shake.sh "$RUNNER_TEMP/handlight-v0.1.1-debug.apk" "$RUNNER_TEMP/handlight-new.apk" "$RUNNER_TEMP/handlight-nopersist.apk"
+          script: ci/shake.sh "$RUNNER_TEMP/handlight-v0.1.1-debug.apk" "$RUNNER_TEMP/handlight-new.apk" "$RUNNER_TEMP/handlight-nopersist.apk" "$RUNNER_TEMP/handlight-stopwithtask.apk"
       - if: always()
         uses: actions/upload-artifact@v7
         with:

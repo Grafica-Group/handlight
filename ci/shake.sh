@@ -1,30 +1,35 @@
 #!/usr/bin/env bash
-# Shake to torch on the emulator, with injected shakes (Commissions 2379 and 2383). Runs inside the emulator.
-# Usage: ci/shake.sh OLD_APK NEW_APK NOPERSIST_APK
+# The double strike on the emulator, with injected strikes (Commissions 2379, 2383, 2403). Runs inside the emulator.
+# Usage: ci/shake.sh OLD_APK NEW_APK NOPERSIST_APK STOPWITHTASK_APK
 #
-# The verdict of every case is the torch's on and off events counted in `dumpsys media.camera`, the
-# camera service's own record, which does not depend on the app logging anything (v0.1.1 has no Log
-# call). This build's tagged lines (tag Handlight) are checked as well, and saved for the report.
+# The verdict of every case is the torch's on and off events counted in `dumpsys media.camera`, the camera
+# service's own record, which does not depend on the app logging anything (v0.1.1 has no Log call). For the
+# cases that must do nothing, the app's own log (tag Handlight) is read in that case's window, between
+# HandlightCI markers, so «nothing» is told apart from «the injection never arrived».
 #
-# v0.1.1: default proximity (quoted, recorded, no verdict); proximity far (control: the injection and
-# the emulated flash work, so the torch goes on and off); proximity 0, what the Honor VNE-LX3 reported
-# in every event (the red: no torch on).
-# This build: proximity 0 (the green: on, then off); then the sensitivity steps (C2383) with a 1.8 g
-# shake, below the default High's 2.0 g: nothing at the default, nothing at Low (the red), on and off
-# at Very high's 1.6 g (the green); far at the start then covered (the pocket guard still blocks);
-# uncovered again (works); screen off (works); the chosen step survives a killed process, read on the
-# screen, in the preferences file and by a 1.8 g shake; and NOPERSIST_APK, this build with the write
-# of the sensitivity removed, must lose it (the red that proves the restart check can fail).
+# v0.1.1 (C2379): proximity far (control: the injection and the emulated flash work); proximity 0, what the
+# Honor VNE-LX3 reported in every event (the red: no torch).
+# NOPERSIST_APK, this build with the calibration's write removed: after a restart it must ask to calibrate
+# again (the red that proves the restart check can fail).
+# This build: first start opens calibration; a 1.8 g strike asks for harder ones; two 3.5 g strikes
+# calibrate to 2.1 g; then with proximity 0 (C2379's green) two 3.0 g strikes turn the torch on and off;
+# one strike (red), two 1.9 g strikes under 2.1 g, and v0.1.3's four-stroke shake do nothing; the
+# calibration survives a killed process; detection survives the app being swiped away from the recent
+# apps; STOPWITHTASK_APK, this build patched to stopWithTask="true", must lose detection on the same swipe
+# (the red that proves the swipe happened); the pocket guard still blocks a covered strike; the screen off
+# still works; the test-trace recorder writes a file that the Python mirror replays as one fire.
 set -eu
-old_apk=${1:?old apk}; new_apk=${2:?new apk}; nopersist_apk=${3:?nopersist apk}
+old_apk=${1:?old apk}; new_apk=${2:?new apk}; nopersist_apk=${3:?nopersist apk}; stopwithtask_apk=${4:?stopWithTask apk}
 pkg=group.grafica.shakelight
 out=shake-evidence
 mkdir -p "$out"
-LOW="Low: only a hard shake"
-HIGH="High: a light shake (the default)"
-VERY_HIGH="Very high: a gentle shake is enough"
 c() { python3 ci/console.py "$@"; }
 fail() { echo "FAIL: $*"; adb exec-out screencap -p > "$out/failure.png" || true; exit 1; }
+mark() { # a marker in logcat; the remote shell gets the name stripped of quotes and brackets, single-quoted
+  local m
+  m=$(printf '%s' "$1" | tr -c 'A-Za-z0-9 .,-' '_')
+  adb shell "log -t HandlightCI 'case: $m'"
+}
 
 adb shell settings put global hide_error_dialogs 1
 adb shell settings put system screen_off_timeout 1800000
@@ -55,6 +60,17 @@ dump() { # the screen's node tree into $out/ui.xml; closes a system «isn't resp
     sleep 3
   done
 }
+texts() { python3 -c "import sys,xml.etree.ElementTree as E;print('\n'.join(n.get('text') for n in E.parse(sys.argv[1]).iter('node') if n.get('text')))" "$out/ui.xml"; }
+on_screen() { # text: true when a node carries exactly this text, after up to 5 dumps and one scroll
+  for i in 1 2 3 4 5; do
+    dump
+    if texts | grep -F -x -q -- "$1"; then return 0; fi
+    [ "$i" = 3 ] && adb shell input swipe 540 1800 540 700 300
+    sleep 1
+  done
+  return 1
+}
+expect_screen() { on_screen "$1" || { echo "texts on screen:"; texts || true; fail "never saw «$1»"; }; echo "ok   on screen: «$1»"; }
 tap() { # text: retries, and scrolls down then up when the node is off screen
   local xy=""
   for i in 1 2 3 4 5 6 7 8 9 10; do
@@ -67,19 +83,8 @@ tap() { # text: retries, and scrolls down then up when the node is off screen
       *) sleep 2 ;;
     esac
   done
-  [ -n "$xy" ] || fail "never found '$1' on screen"
+  [ -n "$xy" ] || { echo "texts on screen:"; texts || true; fail "never found '$1' on screen"; }
   adb shell input tap $xy
-}
-chosen() { # prints the chosen sensitivity row's text, empty when none is visible
-  local got=""
-  for i in 1 2 3 4 5; do
-    dump
-    got=$(python3 ci/selected.py "$out/ui.xml" | grep -F -x -e "$LOW" -e "Medium" -e "$HIGH" -e "$VERY_HIGH" | sort -u || true)
-    [ -n "$got" ] && break
-    [ "$i" = 3 ] && adb shell input swipe 540 1800 540 700 300
-    sleep 1
-  done
-  echo "$got"
 }
 wake() {
   adb shell input keyevent KEYCODE_WAKEUP
@@ -91,7 +96,6 @@ launch() {
 }
 start_detection() { launch; tap "Start shake detection"; sleep 3; }
 stop_detection() { launch; tap "Stop shake detection"; sleep 2; }
-choose() { launch; tap "$1"; sleep 2; }
 install() { # apk
   adb uninstall $pkg >/dev/null 2>&1 || true
   adb install "$1"
@@ -104,14 +108,33 @@ kill_app() { # force-stop, and prove the process is gone, so the restart reads s
   echo "process: gone after force-stop"
 }
 prefs() { adb shell run-as $pkg cat shared_prefs/settings.xml 2>/dev/null || echo "(no settings.xml)"; }
-# case NAME G: one shake of G g, then reads how many torch on and off events it caused
+service_running() { adb shell dumpsys activity services $pkg | grep -q "ServiceRecord.*ShakeService"; }
+in_recents() { adb shell dumpsys activity recents | grep -q "$pkg"; }
+remove_task() { # closes the app as a user does: Home, the recent apps, swipe the card away; then proves it is gone
+  adb shell input keyevent KEYCODE_HOME; sleep 2
+  in_recents || fail "the app's task is not in the recent apps before the swipe, so the swipe would test nothing"
+  for i in 1 2 3; do
+    adb shell input keyevent KEYCODE_APP_SWITCH; sleep 3
+    dump
+    adb exec-out screencap -p > "$out/recents-$i.png" || true
+    adb shell input swipe 540 1300 540 150 250; sleep 2
+    adb shell input keyevent KEYCODE_HOME; sleep 2
+    if ! in_recents; then echo "recents: the task is gone after swipe $i"; return 0; fi
+    echo "recents: the task is still listed after swipe $i"
+  done
+  adb shell dumpsys activity recents > "$out/recents.txt"
+  fail "the app's task stayed in the recent apps after three swipes"
+}
+# shake_case NAME CMD...: runs one injection, then reads how many torch on and off events it caused
 shake_case() {
+  local name=$1; shift
+  mark "$name"
   torch_counts; local on0=$on off0=$off
-  c shake "$2"
+  c "$@"
   sleep 2
   torch_counts
   d_on=$((on - on0)); d_off=$((off - off0))
-  echo "case $1: shake of $2 g -> torch on events +$d_on, off events +$d_off"
+  echo "case $name: $* -> torch on events +$d_on, off events +$d_off"
 }
 expect() { # name want_on want_off
   [ "$d_on" = "$2" ] && [ "$d_off" = "$3" ] || fail "$1: expected on +$2 off +$3, read on +$d_on off +$d_off"
@@ -122,129 +145,183 @@ cooldown() { c rest; sleep 2; }
 c rest
 echo "proximity at the emulator's default: $(c get proximity)"
 
-echo "=== v0.1.1, the released APK ==="
+echo "=== v0.1.1, the released APK (C2379's control and red) ==="
 install "$old_apk"
 adb shell dumpsys package $pkg | grep -m1 versionName
-
-start_detection
-shake_case "v0.1.1 default proximity" 3.2; cooldown
-default_on=$d_on
-if [ "$default_on" -gt 0 ]; then shake_case "v0.1.1 default proximity, second shake" 3.2; cooldown; fi
-echo "premise at the default proximity: v0.1.1 torch on events +$default_on (recorded, no verdict)"
-stop_detection
-
 c prox 5
 start_detection
-shake_case "v0.1.1 proximity far (control)" 3.2; expect "v0.1.1 far, first shake turns the torch on" 1 0; cooldown
-shake_case "v0.1.1 proximity far (control)" 3.2; expect "v0.1.1 far, second shake turns it off" 0 1; cooldown
+shake_case "v0.1.1 proximity far, the control, on" shake 3.2; expect "v0.1.1 far, first shake turns the torch on" 1 0; cooldown
+shake_case "v0.1.1 proximity far, the control, off" shake 3.2; expect "v0.1.1 far, second shake turns it off" 0 1; cooldown
 stop_detection
-
 c prox 0
 start_detection
-shake_case "v0.1.1 proximity 0 (the red)" 3.2; expect "v0.1.1 proximity 0, no torch" 0 0; cooldown
-shake_case "v0.1.1 proximity 0 (the red)" 3.2; expect "v0.1.1 proximity 0, still no torch" 0 0; cooldown
+shake_case "v0.1.1 proximity 0, the red" shake 3.2; expect "v0.1.1 proximity 0, no torch" 0 0; cooldown
 stop_detection
 
 echo "=== the no-persistence build (the red for the restart check) ==="
 install "$nopersist_apk"
 launch
-[ "$(chosen)" = "$HIGH" ] || fail "no-persistence build: the default row is not chosen at first start"
-choose "$VERY_HIGH"
-[ "$(chosen)" = "$VERY_HIGH" ] || fail "no-persistence build: the tap did not choose Very high"
-echo "no-persistence build, before the restart: chosen '$VERY_HIGH'; preferences: $(prefs)"
+expect_screen "Waiting for two strikes…"
+c strikes 3.5 2
+expect_screen "Done. Your strikes reached 3.5 and 3.5 g, so Handlight now reacts at 2.1 g."
+tap "Done"
+expect_screen "Tuned to your strikes: reacts at 2.1 g"
+echo "no-persistence build, before the restart; preferences: $(prefs)"
 kill_app
 launch
-after=$(chosen)
-echo "no-persistence build, after the restart: chosen '$after'"
-if [ "$after" = "$VERY_HIGH" ]; then
-  fail "the restart check passed on a build that never writes the sensitivity, so it cannot catch a loss"
+if on_screen "Tuned to your strikes: reacts at 2.1 g"; then
+  fail "the restart check passed on a build that never writes the calibration, so it cannot catch a loss"
 fi
-[ "$after" = "$HIGH" ] || fail "no-persistence build: after the restart the screen shows '$after', not the default; the red is not read"
-echo "ok   the restart check caught the build without persistence: Very high fell back to '$after'"
+expect_screen "Waiting for two strikes…"
+echo "ok   the restart check caught the build without persistence: it asks to calibrate again"
 
 echo "=== this build ==="
 install "$new_apk"
 version=$(adb shell dumpsys package $pkg | grep -m1 -o 'versionName=[^ ]*' | tr -d '\r')
 echo "$version"
-[ "$version" = "versionName=0.1.3" ] || fail "this build is not 0.1.3"
+[ "$version" = "versionName=0.1.4" ] || fail "this build is not 0.1.4"
 adb logcat -c
 
+echo "--- first start: calibration ---"
 c prox 0
-start_detection
-shake_case "proximity 0 (the green)" 3.2; expect "proximity 0, torch on" 1 0; cooldown
-shake_case "proximity 0 (the green)" 3.2; expect "proximity 0, torch off" 0 1; cooldown
-
 launch
-first=$(chosen)
-[ "$first" = "$HIGH" ] || fail "the default step on a fresh install is '$first', not High"
-echo "ok   a fresh install starts at '$first'"
-shake_case "default High (2.0 g), 1.8 g" 1.8; expect "a 1.8 g shake below the default toggles nothing" 0 0; cooldown
-choose "$LOW"
-[ "$(chosen)" = "$LOW" ] || fail "the tap did not choose Low"
-shake_case "Low (3.2 g), 1.8 g (the red)" 1.8; expect "the lowest step ignores a 1.8 g shake" 0 0; cooldown
-choose "$VERY_HIGH"
-[ "$(chosen)" = "$VERY_HIGH" ] || fail "the tap did not choose Very high"
-shake_case "Very high (1.6 g), 1.8 g (the green)" 1.8; expect "the highest step turns the torch on with 1.8 g" 1 0; cooldown
-shake_case "Very high (1.6 g), 1.8 g (the green)" 1.8; expect "the highest step turns it off with 1.8 g" 0 1; cooldown
+expect_screen "Calibrate the shake"
+expect_screen "Waiting for two strikes…"
+mark "calibration, one 1.8 g strike"
+c strikes 1.8 1
+expect_screen "Strike a little harder: the strongest so far reached 1.8 g, and a strike needs 2.0 g."
+mark "calibration, two 3.5 g strikes"
+c strikes 3.5 2
+expect_screen "Done. Your strikes reached 3.5 and 3.5 g, so Handlight now reacts at 2.1 g."
+stored=$(prefs | grep -o 'name="threshold_g" value="[0-9.]*"' | grep -o '[0-9.]*"$' | tr -d '"' || true)
+python3 -c "import sys; sys.exit(0 if abs(float(sys.argv[1] or 0) - 2.1) < 0.005 else 1)" "$stored" || { prefs; fail "settings.xml holds threshold_g '$stored', not 2.1"; }
+echo "ok   settings.xml holds the calibrated threshold: $(prefs | grep threshold_g | tr -s ' ')"
+tap "Done"
+expect_screen "Tuned to your strikes: reacts at 2.1 g"
+
+echo "--- detection at the calibrated 2.1 g, proximity 0 (C2379's green) ---"
+start_detection
+shake_case "two strikes of 3.0 g, on" strikes 3.0 2; expect "two strikes turn the torch on" 1 0; cooldown
+shake_case "two strikes of 3.0 g, off" strikes 3.0 2; expect "two strikes turn it off" 0 1; cooldown
+shake_case "one strike of 3.0 g" strikes 3.0 1; expect "one strike does nothing (the red)" 0 0; cooldown
+shake_case "two strikes of 1.9 g" strikes 1.9 2; expect "two strikes under the 2.1 g threshold do nothing" 0 0; cooldown
+shake_case "the v0.1.3 shake, four strokes of 3.2 g" shake 3.2; expect "four strokes are a rhythm, not a double strike" 0 0; cooldown
 stop_detection
 
-echo "=== the chosen step across a restart ==="
-echo "preferences before the restart: $(prefs)"
-prefs | grep -q '<string name="sensitivity">VERY_HIGH</string>' || fail "settings.xml does not hold VERY_HIGH"
+echo "--- the calibration across a restart ---"
 kill_app
 launch
-after=$(chosen)
-[ "$after" = "$VERY_HIGH" ] || fail "after the restart the chosen step is '$after', not Very high"
-echo "ok   after the restart the screen shows '$after'"
+expect_screen "Tuned to your strikes: reacts at 2.1 g"
 start_detection
-shake_case "after the restart, 1.8 g" 1.8; expect "the restored step catches 1.8 g, torch on" 1 0; cooldown
-shake_case "after the restart, 1.8 g" 1.8; expect "the restored step catches 1.8 g, torch off" 0 1; cooldown
+shake_case "after the restart, on" strikes 3.0 2; expect "after the restart, torch on" 1 0; cooldown
+shake_case "after the restart, off" strikes 3.0 2; expect "after the restart, torch off" 0 1; cooldown
+
+echo "--- detection after the app is swiped away ---"
+service_running || fail "the service is not running before the swipe"
+remove_task
+service_running || fail "the service stopped when the app was swiped away"
+echo "ok   the service still runs after the swipe"
+shake_case "app swiped away, on" strikes 3.0 2; expect "with the app swiped away, torch on" 1 0; cooldown
+shake_case "app swiped away, off" strikes 3.0 2; expect "with the app swiped away, torch off" 0 1; cooldown
 stop_detection
 
 c prox 5
 start_detection
 c prox 0; sleep 1
-shake_case "trusted sensor, covered" 3.2; expect "pocket guard blocks a covered shake" 0 0; cooldown
+shake_case "trusted sensor, covered" strikes 3.0 2; expect "pocket guard blocks covered strikes" 0 0; cooldown
 c prox 5; sleep 1
-shake_case "trusted sensor, uncovered" 3.2; expect "uncovered again, torch on" 1 0; cooldown
-shake_case "trusted sensor, uncovered" 3.2; expect "uncovered again, torch off" 0 1; cooldown
-
+shake_case "trusted sensor, uncovered, on" strikes 3.0 2; expect "uncovered again, torch on" 1 0; cooldown
+shake_case "trusted sensor, uncovered, off" strikes 3.0 2; expect "uncovered again, torch off" 0 1; cooldown
 adb shell input keyevent KEYCODE_SLEEP; sleep 3
 echo "screen: $(adb shell dumpsys power | grep -m1 -o 'mWakefulness=[A-Za-z]*')"
-shake_case "screen off" 3.2; expect "screen off, torch on" 1 0; cooldown
-shake_case "screen off" 3.2; expect "screen off, torch off" 0 1; cooldown
+shake_case "screen off, on" strikes 3.0 2; expect "screen off, torch on" 1 0; cooldown
+shake_case "screen off, off" strikes 3.0 2; expect "screen off, torch off" 0 1; cooldown
 stop_detection
-c rest
 
-adb logcat -d -s Handlight:I > "$out/handlight-log.txt"
+echo "--- the test-trace recorder ---"
+launch
+tap "About Handlight"
+expect_screen "About Handlight"
+expect_screen "Made by Grafica Group."
+tap "Record a test trace"
+mark "recorder, two strikes of 3.0 g"
+sleep 2
+c strikes 3.0 2
+sleep 9
+expect_screen "Save the trace"
+adb shell run-as $pkg cat files/traces/last.csv > "$out/recorded-trace.csv"
+head -5 "$out/recorded-trace.csv"
+echo "recorded trace: $(grep -c '^[0-9]' "$out/recorded-trace.csv") samples"
+python3 - "$out/recorded-trace.csv" <<'EOF'
+import sys
+sys.path.insert(0, 'tools')
+from strike_detector import read_csv, count
+s = read_csv(sys.argv[1])
+n = count(s)
+print(f"the Python mirror replays the app's recorded trace: {len(s)} samples, {n} fire(s) at 2.0 g")
+if n != 1:
+    sys.exit("FAIL: the recorder's file does not replay as one double strike")
+EOF
+echo "ok   the recorder's file replays as one double strike"
+
+adb logcat -d -s Handlight:I HandlightCI:I > "$out/handlight-log.txt"
 echo "=== this build's tagged lines ==="
 cat "$out/handlight-log.txt"
 python3 - "$out/handlight-log.txt" <<'EOF'
 import re, sys
 log = open(sys.argv[1]).read()
-def need(pattern, what):
-    if not re.search(pattern, log):
+def need(pattern, what, text=log):
+    if not re.search(pattern, text):
         sys.exit(f"FAIL: the log lacks {what} ({pattern})")
     print(f"ok   the log has {what}")
+def lack(pattern, what, text):
+    if re.search(pattern, text):
+        sys.exit(f"FAIL: the log has {what} ({pattern})")
+    print(f"ok   the log lacks {what}")
+def window(name):
+    i = log.find(f"case: {name}")
+    if i < 0:
+        sys.exit(f"FAIL: no marker for {name}")
+    j = log.find("case: ", i + 1)
+    return log[i:j if j > 0 else len(log)]
+need(r"calibration: peaks 3\.50 and 3\.50 g, threshold 2\.10 g", "the calibration's peaks and threshold")
+need(r"settings: threshold 2\.10 g \(calibrated\)", "the calibrated threshold applied to the service")
 need(r"trust DISTRUSTED \(decided by this first reading\)", "proximity 0 distrusted at the first reading")
 need(r"trust TRUSTED \(decided by this first reading\)", "a far first reading trusted")
-need(r"accelerometer: discarded, the pocket guard reads near", "a covered shake discarded")
-need(r"shake: stroke .* torch on requested, accepted true", "a shake asking for the torch on")
-need(r"shake: stroke .* torch off requested, accepted true", "a shake asking for the torch off")
-need(r"torch state: on", "the system's torch callback reporting on")
+need(r"accelerometer: discarded, the pocket guard reads near", "a covered strike discarded")
+need(r"shake: two strikes; torch on requested, accepted true", "two strikes asking for the torch on")
+need(r"shake: two strikes; torch off requested, accepted true", "two strikes asking for the torch off")
 need(r"screen: android.intent.action.SCREEN_OFF", "the screen going off while detecting")
-need(r"settings: sensitivity HIGH \(2\.0 g\)", "the default step, High at 2.0 g")
-need(r"settings: sensitivity LOW \(3\.2 g\)", "the Low step applied to the running service")
-need(r"settings: sensitivity VERY_HIGH \(1\.6 g\)", "the Very high step applied to the running service")
-need(r"stroke \d: 1\.\d+ g, threshold 1\.6 g", "a 1.8 g stroke counted against Very high's 1.6 g")
-strokes = [float(x) for x in re.findall(r"stroke \d: ([\d.]+) g", log)]
-peaks = [float(x) for x in re.findall(r"peak of the last second: ([\d.]+) g", log)]
-print(f"stroke magnitudes read by the app: {sorted(set(strokes))}")
-print(f"peak magnitudes read by the app: {sorted(set(peaks))}")
-if not strokes or not all(1.7 <= g <= 1.9 or 3.0 <= g <= 3.4 for g in strokes):
-    sys.exit("FAIL: a stroke arrived at neither 1.8 g nor 3.2 g as injected")
-if not any(1.7 <= g <= 1.9 for g in peaks):
-    sys.exit("FAIL: no peak of 1.7 to 1.9 g: the 1.8 g injection did not arrive, so its nothing proves nothing")
-print("ok   the injected magnitudes arrived as injected")
+need(r"task removed: the app was swiped away; detection continues", "the service told of the swipe")
+w = window("two strikes of 3.0 g, on")
+need(r"strike: 3\.\d\d g", "a 3.0 g strike in the first case", w)
+w = window("one strike of 3.0 g")
+need(r"strike: 3\.\d\d g", "the lone strike arriving", w)
+lack(r"shake: two strikes", "a fire on one strike", w)
+w = window("two strikes of 1.9 g")
+need(r"peak of the last second: 1\.9\d g|peak of the last second: 1\.8\d g", "the 1.9 g strikes arriving", w)
+lack(r"strike: ", "a strike counted under the threshold", w)
+w = window("the v0.1.3 shake, four strokes of 3.2 g")
+need(r"strike: 3\.\d\d g", "the four strokes arriving as strikes", w)
+need(r"pair refused: ", "the rhythm refused, with its reason", w)
+lack(r"shake: two strikes", "a fire on four strokes", w)
+w = window("trusted sensor, covered")
+lack(r"shake: two strikes", "a fire while covered", w)
 EOF
+echo "=== the stopWithTask build (the red for the swipe) ==="
+install "$stopwithtask_apk"
+launch
+tap "Skip and use the standard setting"
+expect_screen "Standard setting: reacts at 2.0 g"
+c prox 5
+start_detection
+shake_case "stopWithTask build, before the swipe, on" strikes 3.0 2; expect "the red build works before the swipe" 1 0; cooldown
+shake_case "stopWithTask build, before the swipe, off" strikes 3.0 2; expect "the red build works before the swipe, off" 0 1; cooldown
+remove_task
+sleep 2
+if service_running; then fail "the stopWithTask build's service survived the swipe: the swipe did not remove the task"; fi
+shake_case "stopWithTask build, after the swipe" strikes 3.0 2
+if [ "$d_on" != 0 ]; then fail "the stopWithTask build still toggled after the swipe, so the swipe check cannot fail"; fi
+echo "ok   the swipe check caught the build that stops with its task: no torch, no service"
+c rest
 echo "shake scenario passed"

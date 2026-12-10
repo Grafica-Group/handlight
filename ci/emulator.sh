@@ -72,7 +72,10 @@ adb shell wm dismiss-keyguard
 adb shell settings put system font_scale 1.0
 sweep screenshots
 
+# First start opens the calibration (C2403); skipping it once keeps the main screen on later launches.
 adb shell cmd uimode night yes
+launch; shot calibrate
+tap "Skip and use the standard setting"
 launch; shot dark
 adb shell cmd uimode night no
 launch; shot light
@@ -85,6 +88,8 @@ adb shell cmd statusbar expand-notifications
 shot notification
 adb shell cmd statusbar collapse
 tap "Stop shake detection"
+tap "About Handlight"
+shot about
 
 # The checklist's "content does not break" item, at Android's largest font scale.
 adb shell settings put system font_scale 2.0

@@ -6,6 +6,8 @@ Usage:
   ci/console.py get proximity             prints the console's reading
   ci/console.py prox CM                   sets the proximity distance
   ci/console.py shake G [STROKES]         STROKES strokes (default 4) of magnitude G (in g), then rest
+  ci/console.py strikes G [N] [GAP]       N strikes (default 2) of G g, each held STRIKE_HOLD s, starting GAP s
+                                          (default 0.25) apart, with rest at 1 g before and after (C2403)
   ci/console.py rest                      the phone lying still: 1 g
 
 A stroke is the magnitude G held HOLD seconds (gravity on z, the rest on y, alternating sign as a
@@ -21,6 +23,7 @@ import time
 
 G = 9.80665
 HOLD = 0.12
+STRIKE_HOLD = 0.08
 PORT = int(os.environ.get("EMULATOR_CONSOLE_PORT", "5554"))
 
 
@@ -83,6 +86,24 @@ def main(argv):
             accel(c, 0, 0, G)
             time.sleep(HOLD)
         print(f"shake: {strokes} strokes of {g} g (lateral {lateral:.2f} m/s2) in {time.monotonic() - start:.2f} s")
+    elif op == "strikes":
+        g = float(argv[1])
+        n = int(argv[2]) if len(argv) > 2 else 2
+        gap = float(argv[3]) if len(argv) > 3 else 0.25
+        lateral = G * math.sqrt(max(g * g - 1.0, 0.0))
+        accel(c, 0, 0, G)
+        time.sleep(0.7)  # the quiet before the first strike
+        start = time.monotonic()
+        for i in range(n):
+            t0 = time.monotonic()
+            accel(c, 0, lateral, G)
+            time.sleep(STRIKE_HOLD)
+            accel(c, 0, 0, G)
+            if i < n - 1:
+                time.sleep(max(gap - (time.monotonic() - t0), 0.0))
+        took = time.monotonic() - start
+        time.sleep(0.9)  # the quiet after, past the detector's 600 ms decision
+        print(f"strikes: {n} of {g} g (lateral {lateral:.2f} m/s2), {gap} s apart, in {took:.2f} s")
     else:
         print(__doc__)
         return 2

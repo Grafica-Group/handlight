@@ -205,7 +205,7 @@ class ShakeService : Service(), SensorEventListener {
                     "proximity: ${fmt(event.values[0])} cm of max ${fmt(event.sensor.maximumRange)}, near ${guard.near}, " +
                         "trust ${guard.trust}${if (decided) " (decided by this first reading)" else ""}, blocking ${guard.blocking}",
                 )
-                if (guard.blocking) detector.reset()
+                if (guard.blocking) newDetector(detector.thresholdG)
             }
             Sensor.TYPE_ACCELEROMETER -> onAcceleration(event)
         }
