@@ -1,6 +1,6 @@
 # Commission 2440 · Handlight: every phone, one-button start, on-phone shake log
 
-From 12/12/2026 15:28 to 16:50 CST. Claude Code headless in `~/proyectos/shake-light`, Opus 5.5, on PM 12.12.01.
+From 12/12/2026 15:28 to 16:49 CST. Claude Code headless in `~/proyectos/shake-light`, Opus 5.5, on PM 12.12.01.
 Plan row 15.4. Released: [v0.2.0](https://github.com/Grafica-Group/handlight/releases/tag/v0.2.0), pre-release,
 target `88b8f36`, built and checked by CI run 49034078499 (`gh run view --exit-status` exit 0, read directly).
 v0.2.0 has not met a phone: `adb devices -l` was empty at 15:28, 16:17 and 16:44.
@@ -62,7 +62,7 @@ False fires on the synthetic walking and running traces, clipped at the range: 0
 | Change | Where | Its red |
 |---|---|---|
 | Range fit, threshold held to the sensor; a range under 1.9 g not believed | `detect/SensorFit.kt`, `Calibrator`, service | Unit: a ±2 g trace gives 0 fires at 2.0 g, 1 at the fit. CI: the API 26 emulator reports 2.80 m/s², the first fit gave 0.26 g and no fire (`matrix-api-26-run-49031280043-range-red.txt`); the 1.9 g floor fixed it |
-| Delivered rate measured, faster rate asked when low | `RateMeter`, `ShakeService.checkRate` | Unit tests of `fasterPeriodMicros` and `RateMeter`; CI greps the `rate:` line |
+| Delivered rate measured, faster rate asked when low | `RateMeter`, `ShakeService.checkRate` | No provoked red for the path: the emulators deliver 50 Hz as asked, so the faster-rate request never ran in CI. Unit tests of `fasterPeriodMicros` and `RateMeter`; CI greps the `rate:` line |
 | Foreground service `START_STICKY` with a `detection_wanted` flag; a refused background start caught | `ShakeService` | CI patched build `START_NOT_STICKY`: «no service after the kill», caught |
 | Battery optimisation exemption asked | manifest, `MainActivity`, onboarding | `ci/permissions.py` fails a manifest without the permission (local: ok 0, missing 1) |
 | One button on first launch, the switch on the second | `onboarding/Onboarding.kt`, `OnboardingScreen` | CI patched build without the onboarding's write: «the one button is back», caught; 4 unit tests |
@@ -114,6 +114,8 @@ Run 49034078499 on `88b8f36`, all seven jobs success. Raw lines in
 4. Doze has no red; it is measured only.
 5. Makers' battery managers (Honor, Xiaomi, Samsung).
 6. A real ±2 g accelerometer, or a phone that delivers fewer readings than asked.
+7. Installing v0.2.0 over v0.1.5 and keeping its settings: inferred from the same signer and the same settings keys,
+   never tried. The release notes say «expected».
 
 ## Luis's acts
 
@@ -131,6 +133,9 @@ Run 49034078499 on `88b8f36`, all seven jobs success. Raw lines in
 - I wrote an unsourced claim that the Motorola and Pixel honour the exemption, then removed it.
 - My first simulation clipped exactly at the range and hid the loss.
 - The report's first draft said settings were excluded from backup; the rules file said otherwise.
+- I typed this report's end and the pointer's close ahead of the clock; `bin/seal` refused the pointer's.
+- The release notes first said v0.2.0 «installs over v0.1.5 and keeps its settings» as a fact; corrected to «expected».
+- The README matrix row still described the 1 s probe after `88b8f36` replaced it; corrected after the advisor read it.
 - A wait loop overran the tool's 600 s limit.
 - The matrix probe was designed before I knew API 30's console behaviour, so one CI run was spent learning it.
 
@@ -139,5 +144,9 @@ Run 49034078499 on `88b8f36`, all seven jobs success. Raw lines in
 - An emulator's sensor metadata can be impossible (API 26: 2.80 m/s²). Bound any value fitted from it.
 - A CI red that patches source must anchor on text the guard checks before it builds; editing that text breaks the red
   loudly, which is the point.
+
+Close: the gestion acts 1 and 2 (`reconcile-issues.py`, `bin/verify.sh`) and its cross-model review do not exist
+outside `gestion` (RULE_Session_Close, «Close in any other repository»); the pointer is
+`gestion/inbox/2026-12-12-commission-2440-handlight-every-phone.md`.
 
 Register: plan row 15.4 (Handlight). PARA: none.
