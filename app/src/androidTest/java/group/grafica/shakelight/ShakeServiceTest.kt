@@ -2,15 +2,15 @@ package group.grafica.shakelight
 
 import android.Manifest
 import android.content.Intent
+import android.os.Build
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.rule.GrantPermissionRule
 import group.grafica.shakelight.service.ShakeService
 import group.grafica.shakelight.ui.MainActivity
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Rule
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -21,10 +21,16 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ShakeServiceTest {
 
-    @get:Rule
-    val notifications: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.POST_NOTIFICATIONS)
-
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    // POST_NOTIFICATIONS exists from API 33; below it there is nothing to grant (the matrix runs API 26 and 30).
+    @Before
+    fun grantNotifications() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation
+                .grantRuntimePermission(context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     private fun waitFor(expected: Boolean, timeoutMs: Long = 5_000): Boolean {
         val end = System.currentTimeMillis() + timeoutMs
