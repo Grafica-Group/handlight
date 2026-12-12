@@ -27,6 +27,10 @@ import group.grafica.shakelight.ui.AboutScreen
 import group.grafica.shakelight.ui.AboutState
 import group.grafica.shakelight.ui.CalibrationScreen
 import group.grafica.shakelight.ui.CalibrationState
+import group.grafica.shakelight.ui.ExportState
+import group.grafica.shakelight.ui.OnboardingScreen
+import group.grafica.shakelight.ui.ShakeLogScreen
+import group.grafica.shakelight.shakelog.ShakeLogEntry
 import group.grafica.shakelight.ui.Licence
 import group.grafica.shakelight.ui.ScreenState
 import group.grafica.shakelight.ui.ShakeLightScreen
@@ -114,13 +118,64 @@ class ShakeLightScreenTest {
     }
 
     @Test
-    fun startButtonFlipsToStopAndStatusFollows() {
+    fun detectionIsOneSwitchAndStatusFollows() {
         val state = show()
         rule.onNodeWithText("Shake detection is off").assertExists()
-        rule.onNodeWithText("Start shake detection").performClick()
+        rule.onNode(hasText("Shake detection") and hasClickAction()).assertIsOff().performClick()
         assertTrue(state().detecting)
-        rule.onNodeWithText("Stop shake detection").assertExists()
+        rule.onNode(hasText("Shake detection") and hasClickAction()).assertIsOn()
         rule.onNodeWithText("Shake detection is on").assertExists()
+        // The first launch's button is not on the main screen (C2440).
+        assertEquals(0, rule.onAllNodesWithText("Start Handlight").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun theBatteryRowShowsOnlyWhenNotExempt() {
+        var battery = 0
+        rule.setContent {
+            ShakeLightTheme {
+                ShakeLightScreen(ScreenState(batteryExempt = false), {}, {}, {}, {}, {}, onBattery = { battery++ })
+            }
+        }
+        rule.onNodeWithText("Let Handlight run in the background").performScrollTo().performClick()
+        assertEquals(1, battery)
+    }
+
+    @Test
+    fun theBatteryRowIsHiddenWhenExempt() {
+        show(ScreenState(batteryExempt = true))
+        assertEquals(0, rule.onAllNodesWithText("Let Handlight run in the background").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun theFirstLaunchIsOneButton() {
+        var starts = 0
+        rule.setContent { ShakeLightTheme { OnboardingScreen(onStart = { starts++ }) } }
+        rule.onNode(hasText("Handlight") and isHeading).assertExists()
+        rule.onNodeWithText("Start Handlight").performClick()
+        assertEquals(1, starts)
+        assertEquals(1, clickableSizes().size)
+        assertTargetsAtLeast48dp(1)
+    }
+
+    @Test
+    fun theShakeLogListsTheNewestFirstAndExports() {
+        val entries = listOf(
+            ShakeLogEntry(1_000_000L, ShakeLogEntry.FIRE, 3.12, 2.1, true, true, ""),
+            ShakeLogEntry(2_000_000L, ShakeLogEntry.FIRE, 2.71, 2.1, true, false, "", notAShake = true),
+        )
+        var exports = 0
+        rule.setContent { ShakeLightTheme { ShakeLogScreen(entries, ExportState.IDLE, { exports++ }, {}) } }
+        rule.onNode(hasText("Shake log") and isHeading).assertExists()
+        rule.onNodeWithText("Detections: 2. Of these, 2 changed the flashlight and 1 were marked «not a shake». Strike pairs turned down: 0.")
+            .assertExists()
+        val rows = rule.onAllNodes(hasText(" g · ", substring = true)).fetchSemanticsNodes()
+            .map { it.config[SemanticsProperties.Text].joinToString() }
+        assertEquals(2, rows.size)
+        assertTrue(rows[0], rows[0].contains("2.7 g · marked not a shake"))
+        assertTrue(rows[1], rows[1].contains("3.1 g · flashlight on"))
+        rule.onNodeWithText("Export as CSV").performClick()
+        assertEquals(1, exports)
     }
 
     @Test
@@ -199,7 +254,7 @@ class ShakeLightScreenTest {
         rule.onNode(hasText("About Handlight") and isHeading).assertExists()
         rule.onNodeWithText("Version 0.1.4 (5)").assertExists()
         rule.onNode(hasText("Privacy") and isHeading).performScrollTo().assertExists()
-        rule.onNodeWithText("Handlight collects no data.", substring = true).performScrollTo().assertExists()
+        rule.onNodeWithText("Handlight sends no data anywhere", substring = true).performScrollTo().assertExists()
         rule.onNodeWithText("Made by Grafica Group.").performScrollTo().assertExists()
         rule.onNodeWithText("Android Jetpack (AndroidX): Apache License 2.0").performScrollTo().assertExists()
         rule.onNodeWithText("Read the Apache License 2.0").performScrollTo().assertExists()

@@ -7,7 +7,12 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import group.grafica.shakelight.service.ShakeService
+import group.grafica.shakelight.settings.SettingsStore
+import group.grafica.shakelight.shakelog.ShakeLog
+import group.grafica.shakelight.shakelog.ShakeLogEntry
+import group.grafica.shakelight.shakelog.ShakeLogStore
 import group.grafica.shakelight.ui.MainActivity
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -46,8 +51,31 @@ class ShakeServiceTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             ShakeService.start(context)
             assertTrue("service did not start", waitFor(true))
+            assertTrue("start did not record that detection is wanted", SettingsStore.get(context).settings.value.detectionWanted)
             ShakeService.stop(context)
             assertTrue("service did not stop", waitFor(false))
+            assertFalse("stop left detection wanted", SettingsStore.get(context).settings.value.detectionWanted)
+        }
+    }
+
+    @Test
+    fun notAShakeMarksTheLastFireInTheLog() {
+        val log = ShakeLogStore.get(context)
+        val t = System.currentTimeMillis()
+        log.add(ShakeLogEntry(t, ShakeLogEntry.FIRE, 3.0, 2.0, false, true, "no flash"))
+        ActivityScenario.launch(MainActivity::class.java).use {
+            ShakeService.start(context)
+            assertTrue(waitFor(true))
+            context.startService(Intent(context, ShakeService::class.java).setAction(ShakeService.ACTION_NOT_A_SHAKE))
+            val end = System.currentTimeMillis() + 5_000
+            while (System.currentTimeMillis() < end && !log.entries.value.last().notAShake) Thread.sleep(50)
+            val last = log.entries.value.last()
+            assertEquals(t, last.timeMillis)
+            assertTrue("«Not a shake» did not mark the fire", last.notAShake)
+            // The file on disk says the same, so the mark survives the process.
+            assertTrue(ShakeLog.parse(log.file.readText()).last().notAShake)
+            ShakeService.stop(context)
+            assertTrue(waitFor(false))
         }
     }
 

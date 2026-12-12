@@ -7,8 +7,10 @@
     <string name="status_torch_on">The flashlight is on</string>
     <string name="status_torch_off">The flashlight is off</string>
     <string name="status_no_flash">This phone has no flashlight</string>
-    <string name="action_start_detection">Start shake detection</string>
-    <string name="action_stop_detection">Stop shake detection</string>
+    <string name="detection_switch">Shake detection</string>
+    <string name="battery_not_exempt">Android may stop shake detection to save battery, and will not start it again after it stops.</string>
+    <string name="action_battery_allow">Let Handlight run in the background</string>
+    <string name="action_shake_log">Shake log</string>
     <string name="action_torch_on">Turn the flashlight on</string>
     <string name="action_torch_off">Turn the flashlight off</string>
     <string name="calibrated_at">Tuned to your strikes: reacts at %1$s g</string>
@@ -24,6 +26,25 @@
     <string name="notification_title">Shake detection is on</string>
     <string name="notification_text">Strike twice to turn the flashlight on or off.</string>
     <string name="notification_stop">Stop</string>
+    <string name="notification_not_a_shake">Not a shake</string>
+    <string name="notification_last">Last: %1$s, %2$s g, %3$s</string>
+    <string name="notification_last_on">flashlight on</string>
+    <string name="notification_last_off">flashlight off</string>
+    <string name="notification_last_not_toggled">flashlight not changed</string>
+
+    <string name="onboarding_what_it_asks">One tap sets it up. Android will ask you, one at a time, to allow Handlight\'s notification and to let it run in the background, so detection keeps going with the screen off. Then detection starts.</string>
+    <string name="action_onboarding_start">Start Handlight</string>
+
+    <string name="log_title">Shake log</string>
+    <string name="log_summary">Detections: %1$d. Of these, %2$d changed the flashlight and %3$d were marked «not a shake». Strike pairs turned down: %4$d.</string>
+    <string name="log_privacy">The log stays on this phone. It is not backed up and Handlight has no internet permission; it leaves the phone only if you export it.</string>
+    <string name="action_export_log">Export as CSV</string>
+    <string name="log_exported">Log exported.</string>
+    <string name="log_not_exported">The log could not be exported.</string>
+    <string name="log_empty">No detections yet.</string>
+    <string name="log_row">%1$s · %2$s g · %3$s</string>
+    <string name="log_row_refused">turned down</string>
+    <string name="log_row_not_a_shake">marked not a shake</string>
 
     <string name="calibrate_title">Calibrate the shake</string>
     <string name="calibrate_instructions">Hold the phone firmly, like a drumstick. Strike down twice, quickly, as if hitting a snare drum twice. Then hold still for a moment.</string>
@@ -45,7 +66,7 @@
     <string name="about_keep_running">If detection stops when you close the app, your phone\'s battery manager may be stopping it. Allow Handlight to run in the background in the battery settings.</string>
     <string name="action_battery_settings">Open battery settings</string>
     <string name="about_privacy_title">Privacy</string>
-    <string name="about_privacy">Handlight collects no data. It has no internet permission, so nothing leaves the phone. Movement is read on the phone and forgotten. A test trace, if you record one, stays on the phone until you save or share it yourself.</string>
+    <string name="about_privacy">Handlight sends no data anywhere: it has no internet permission. Movement is read on the phone. Each detection is written to the shake log on the phone (time, strength, whether the flashlight changed), which is not backed up and leaves the phone only if you export it. A test trace, if you record one, stays on the phone until you save or share it yourself.</string>
     <string name="about_credits_title">Credits</string>
     <string name="about_credits">Made by Grafica Group.</string>
     <string name="about_licences_title">Open-source licences</string>

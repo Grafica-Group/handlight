@@ -30,6 +30,8 @@ data class CalibrationState(
     val thresholdG: Double = ShakeDetector.DEFAULT_THRESHOLD_G,
     val peaksG: Pair<Double, Double> = 0.0 to 0.0,
     val alreadyCalibrated: Boolean = false,
+    /** This phone's floor, from SensorFit: 2.0 g, or lower on a narrow accelerometer (Commission 2440). */
+    val floorG: Double = ShakeDetector.FLOOR_G,
 ) {
     enum class Phase { WAITING, ONE_STRIKE, NO_THRESHOLD, DONE, NO_SENSOR }
 }
@@ -74,8 +76,8 @@ fun CalibrationScreen(
             CalibrationState.Phase.NO_THRESHOLD -> stringResource(R.string.calibrate_no_threshold)
             CalibrationState.Phase.NO_SENSOR -> stringResource(R.string.calibrate_no_sensor)
             CalibrationState.Phase.WAITING ->
-                if (state.highestG >= HARDER_FROM_G && state.highestG < ShakeDetector.FLOOR_G) {
-                    stringResource(R.string.calibrate_harder, g1(state.highestG), g1(ShakeDetector.FLOOR_G))
+                if (state.highestG >= HARDER_FROM_G && state.highestG < state.floorG) {
+                    stringResource(R.string.calibrate_harder, g1(state.highestG), g1(state.floorG))
                 } else {
                     stringResource(R.string.calibrate_waiting)
                 }

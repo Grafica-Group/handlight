@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The double strike on the emulator, with injected strikes (Commissions 2379, 2383, 2403). Runs inside the emulator.
-# Usage: ci/shake.sh OLD_APK NEW_APK NOPERSIST_APK STOPWITHTASK_APK
+# Usage: ci/shake.sh OLD_APK NEW_APK NOPERSIST_APK STOPWITHTASK_APK NOTSTICKY_APK
 #
 # The verdict of every case is the torch's on and off events counted in `dumpsys media.camera`, the camera
 # service's own record, which does not depend on the app logging anything (v0.1.1 has no Log call). For the
@@ -18,8 +18,16 @@
 # apps; STOPWITHTASK_APK, this build patched to stopWithTask="true", must lose detection on the same swipe
 # (the red that proves the swipe happened); the pocket guard still blocks a covered strike; the screen off
 # still works; the test-trace recorder writes a file that the Python mirror replays as one fire.
+#
+# Commission 2440: first start is one button, «Start Handlight», which asks for the battery exemption through the
+# system's dialog and starts detection; calibration moved to the main screen. NOPERSIST_APK also loses the
+# onboarding's write, so after a restart it must show the button again (the red for «a second launch shows the
+# switch»). The shake log on the phone records each fire with toggled true, the notification's «Not a shake» marks
+# it and puts the torch back. With the exemption, a killed process comes back by itself (START_STICKY);
+# NOTSTICKY_APK, this build patched to START_NOT_STICKY, must not (the red). Doze, forced, is measured.
 set -eu
 old_apk=${1:?old apk}; new_apk=${2:?new apk}; nopersist_apk=${3:?nopersist apk}; stopwithtask_apk=${4:?stopWithTask apk}
+notsticky_apk=${5:?notSticky apk}
 pkg=group.grafica.shakelight
 out=shake-evidence
 mkdir -p "$out"
@@ -94,8 +102,57 @@ launch() {
   wake
   adb shell am start -W -n $pkg/.ui.MainActivity >/dev/null
 }
-start_detection() { launch; tap "Start shake detection"; sleep 3; }
-stop_detection() { launch; tap "Stop shake detection"; sleep 2; }
+has_text() { python3 ci/tap.py "$out/ui.xml" "$1" >/dev/null 2>&1; }
+detecting() { # true|false: the «Shake detection» switch's checked state, after up to 8 dumps (C2440)
+  local v
+  for i in 1 2 3 4 5 6 7 8; do
+    dump
+    v=$(python3 ci/checked.py "$out/ui.xml" "Shake detection" 2>/dev/null || true)
+    [ "$v" = "$1" ] && return 0
+    sleep 1
+  done
+  return 1
+}
+# v0.1.1 has «Start/Stop shake detection» buttons; from v0.2.0 it is one switch, tapped only when in the other state.
+start_detection() {
+  launch; dump
+  if has_text "Start shake detection"; then tap "Start shake detection"
+  elif ! detecting true; then tap "Shake detection"; detecting true || fail "the switch did not turn on"
+  fi
+  sleep 3
+}
+stop_detection() {
+  launch; dump
+  if has_text "Stop shake detection"; then tap "Stop shake detection"
+  elif ! detecting false; then tap "Shake detection"; detecting false || fail "the switch did not turn off"
+  fi
+  sleep 2
+}
+allow_battery() { # the system's «Let … always run in background?» dialog: Allow
+  local xy=""
+  for i in 1 2 3 4 5 6 7 8; do
+    dump
+    xy=$(python3 ci/tap.py "$out/ui.xml" "Allow" 2>/dev/null) && break
+    xy=$(python3 ci/tap.py "$out/ui.xml" "ALLOW" 2>/dev/null) && break
+    xy=""; sleep 2
+  done
+  [ -n "$xy" ] || { echo "texts on screen:"; texts || true; fail "the battery-optimisation dialog never showed Allow"; }
+  echo "dialog: $(texts | tr '\n' '|')"
+  adb exec-out screencap -p > "$out/battery-dialog.png" || true
+  adb shell input tap $xy
+}
+exempt() { adb shell dumpsys deviceidle whitelist | grep -q "$pkg"; }
+onboard() { # the first launch: one button, the battery dialog, detection on
+  launch
+  expect_screen "Start Handlight"
+  mark "onboarding, the one button"
+  tap "Start Handlight"
+  exempt || allow_battery
+  detecting true || { echo "texts on screen:"; texts || true; fail "detection is not on after the one button"; }
+  exempt || fail "the app is not in the battery-optimisation whitelist after Allow"
+  echo "ok   one button: battery exemption granted, detection on"
+}
+log_csv() { adb shell run-as $pkg cat files/shake-log.csv 2>/dev/null || true; }
 install() { # apk
   adb uninstall $pkg >/dev/null 2>&1 || true
   adb install "$1"
@@ -171,9 +228,12 @@ start_detection
 shake_case "v0.1.1 proximity 0, the red" shake 3.2; expect "v0.1.1 proximity 0, no torch" 0 0; cooldown
 stop_detection
 
-echo "=== the no-persistence build (the red for the restart check) ==="
+echo "=== the no-persistence build (the red for the restart checks) ==="
 install "$nopersist_apk"
-launch
+c prox 5
+onboard
+stop_detection
+tap "Calibrate the shake"
 expect_screen "Waiting for two strikes…"
 c strikes 3.5 2
 expect_screen "Done. Your strikes reached 3.5 and 3.5 g, so Handlight now reacts at 2.1 g."
@@ -182,23 +242,37 @@ expect_screen "Tuned to your strikes: reacts at 2.1 g"
 echo "no-persistence build, before the restart; preferences: $(prefs)"
 kill_app
 launch
+expect_screen "Start Handlight"
+echo "ok   the second-launch check caught the build without the onboarding's write: the one button is back"
+tap "Start Handlight"
+detecting true || fail "the no-persistence build did not start from its second one-button tap"
 if on_screen "Tuned to your strikes: reacts at 2.1 g"; then
   fail "the restart check passed on a build that never writes the calibration, so it cannot catch a loss"
 fi
-expect_screen "Waiting for two strikes…"
-echo "ok   the restart check caught the build without persistence: it asks to calibrate again"
+expect_screen "Standard setting: reacts at 2.0 g"
+echo "ok   the restart check caught the build without persistence: the calibration is gone"
+stop_detection
 
 echo "=== this build ==="
 install "$new_apk"
 version=$(adb shell dumpsys package $pkg | grep -m1 -o 'versionName=[^ ]*' | tr -d '\r')
 echo "$version"
-[ "$version" = "versionName=0.1.5" ] || fail "this build is not 0.1.5"
+[ "$version" = "versionName=0.2.0" ] || fail "this build is not 0.2.0"
 adb logcat -c
 
-echo "--- first start: calibration ---"
+echo "--- first start: one button (C2440) ---"
 c prox 0
+exempt && fail "the app is in the battery whitelist before its first launch, so the dialog would test nothing"
+onboard
+kill_app
 launch
-expect_screen "Calibrate the shake"
+dump
+has_text "Start Handlight" && fail "the one button showed again on the second launch"
+detecting false || fail "the second launch shows no «Shake detection» switch (or it reads on after a force-stop)"
+echo "ok   the second launch shows the switch, not the button"
+
+echo "--- calibration, from the main screen ---"
+tap "Calibrate the shake"
 expect_screen "Waiting for two strikes…"
 mark "calibration, one 1.8 g strike"
 c strikes 1.8 1
@@ -214,8 +288,23 @@ expect_screen "Tuned to your strikes: reacts at 2.1 g"
 
 echo "--- detection at the calibrated 2.1 g, proximity 0 (C2379's green) ---"
 start_detection
+log0=$(log_csv | grep -c ',fire,' || true)
 shake_case "two strikes of 3.0 g, on" strikes 3.0 2; expect "two strikes turn the torch on" 1 0; cooldown
 shake_case "two strikes of 3.0 g, off" strikes 3.0 2; expect "two strikes turn it off" 0 1; cooldown
+log_csv > "$out/shake-log-after-two.csv"
+python3 - "$out/shake-log-after-two.csv" "$log0" <<'EOF2'
+import sys
+rows = [l.strip().split(',') for l in open(sys.argv[1]) if ',fire,' in l]
+new = rows[int(sys.argv[2]):]
+print('shake log, the two new fire rows:', new)
+if len(new) != 2:
+    sys.exit(f'FAIL: the shake log gained {len(new)} fire rows, not 2')
+if [r[5] for r in new] != ['true', 'true'] or [r[6] for r in new] != ['on', 'off']:
+    sys.exit('FAIL: the two fires are not logged as toggled, on then off')
+if not all(2.9 <= float(r[3]) < 3.2 for r in new):
+    sys.exit('FAIL: the logged peaks are not the injected 3.0 g')
+print('ok   the shake log holds both fires: toggled true, torch on then off, peaks about 3.0 g')
+EOF2
 shake_case "one strike of 3.0 g" strikes 3.0 1; expect "one strike does nothing (the red)" 0 0; cooldown
 shake_case "two strikes of 1.9 g" strikes 1.9 2; expect "two strikes under the 2.1 g threshold do nothing" 0 0; cooldown
 shake_case "the v0.1.3 shake, four strokes of 3.2 g" shake 3.2; expect "four strokes are a rhythm, not a double strike" 0 0; cooldown
@@ -249,6 +338,81 @@ adb shell input keyevent KEYCODE_SLEEP; sleep 3
 echo "screen: $(adb shell dumpsys power | grep -m1 -o 'mWakefulness=[A-Za-z]*')"
 shake_case "screen off, on" strikes 3.0 2; expect "screen off, torch on" 1 0; cooldown
 shake_case "screen off, off" strikes 3.0 2; expect "screen off, torch off" 0 1; cooldown
+stop_detection
+
+echo "--- «Not a shake» from the notification (C2440) ---"
+c prox 5
+start_detection
+shake_case "not a shake, the fire to mark" strikes 3.0 2; expect "the fire to mark turns the torch on" 1 0
+mark "not a shake, the notification action"
+adb shell cmd statusbar expand-notifications; sleep 3
+dump
+if ! has_text "Not a shake"; then
+  # The notification is collapsed: drag its title down to show its actions.
+  xy=$(python3 ci/tap.py "$out/ui.xml" "Shake detection is on") || fail "Handlight's notification is not in the shade"
+  set -- $xy; adb shell input swipe "$1" "$2" "$1" $(($2 + 400)) 300; sleep 2
+fi
+adb exec-out screencap -p > "$out/notification-not-a-shake.png" || true
+torch_counts; on0=$on; off0=$off
+tap "Not a shake"
+sleep 3
+adb shell cmd statusbar collapse
+torch_counts
+echo "case not a shake: torch on events +$((on - on0)), off events +$((off - off0))"
+[ $((off - off0)) = 1 ] && [ $((on - on0)) = 0 ] || fail "«Not a shake» did not put the torch back off"
+last=$(log_csv | grep ',fire,' | tail -1)
+echo "last fire row: $last"
+case "$last" in *,true,on,,true) echo "ok   «Not a shake» marked the fire and put the torch back";; *) fail "the last fire row is not marked not a shake";; esac
+cooldown
+
+echo "--- a killed process comes back with the exemption (START_STICKY, C2440) ---"
+exempt || fail "the app lost its battery exemption before the restart case"
+kill9() { # kills the app's process as its own uid, from the background, so Android's restart is a background start
+  adb shell input keyevent KEYCODE_HOME; sleep 2
+  pid=$(adb shell pidof $pkg | tr -d '\r')
+  [ -n "$pid" ] || fail "no process to kill"
+  adb shell run-as $pkg kill -9 "$pid" || adb shell su 0 kill -9 "$pid"
+  echo "killed pid $pid"
+}
+came_back() { # seconds: true when a new process runs the service within that time
+  local p2
+  for i in $(seq 1 $(($1 / 2))); do
+    sleep 2
+    p2=$(adb shell pidof $pkg 2>/dev/null | tr -d '\r' || true)
+    if [ -n "$p2" ] && [ "$p2" != "$pid" ] && service_running; then echo "back as pid $p2 after about $((i * 2)) s"; return 0; fi
+  done
+  return 1
+}
+service_running || fail "the service is not running before the kill"
+mark "sticky, exempt, kill -9"
+kill9
+came_back 60 || fail "with the exemption, the killed service did not come back within 60 s"
+shake_case "after Android's restart, on" strikes 3.0 2; expect "after Android's restart, torch on" 1 0; cooldown
+shake_case "after Android's restart, off" strikes 3.0 2; expect "after Android's restart, torch off" 0 1; cooldown
+
+echo "--- measured, not asserted: the same kill without the exemption ---"
+adb shell dumpsys deviceidle whitelist -$pkg
+stop_detection
+start_detection
+mark "sticky, not exempt, kill -9"
+kill9
+if came_back 40; then unexempt_restart="came back"; else unexempt_restart="did not come back in 40 s"; fi
+echo "measured: without the battery exemption the killed service $unexempt_restart"
+adb shell dumpsys deviceidle whitelist +$pkg
+stop_detection
+
+echo "--- measured: Doze forced, with the exemption ---"
+start_detection
+adb shell input keyevent KEYCODE_HOME
+adb shell input keyevent KEYCODE_SLEEP; sleep 2
+adb shell dumpsys battery unplug
+adb shell dumpsys deviceidle force-idle
+echo "deviceidle: deep $(adb shell dumpsys deviceidle get deep | tr -d '\r'), light $(adb shell dumpsys deviceidle get light | tr -d '\r')"
+mark "doze forced, exempt"
+shake_case "Doze forced, on" strikes 3.0 2; expect "in forced Doze, torch on" 1 0; cooldown
+shake_case "Doze forced, off" strikes 3.0 2; expect "in forced Doze, torch off" 0 1; cooldown
+adb shell dumpsys deviceidle unforce
+adb shell dumpsys battery reset
 stop_detection
 
 echo "--- the test-trace recorder ---"
@@ -306,6 +470,12 @@ need(r"shake: two strikes; torch on requested, accepted true", "two strikes aski
 need(r"shake: two strikes; torch off requested, accepted true", "two strikes asking for the torch off")
 need(r"screen: android.intent.action.SCREEN_OFF", "the screen going off while detecting")
 need(r"task removed: the app was swiped away; detection continues", "the service told of the swipe")
+need(r"fit: threshold between 2\.00 and 3\.50 g on this accelerometer", "the range fit, unchanged on the emulator's ±4 g")
+need(r"rate: delivered \d+\.\d\d Hz, asked 20000 us", "the delivered rate measured")
+need(r"onboarding: .* -> START", "the one-button walk reaching START")
+need(r"log: fire, peak [23]\.\d\d g, toggled true", "a fire logged as toggled")
+need(r"not a shake: the fire of \d+ marked; torch put back true", "«Not a shake» putting the torch back")
+need(r"start: foreground service on, restarted by the system; battery optimisation exempt true", "Android's restart, exempt")
 w = window("two strikes of 3.0 g, on")
 need(r"strike: 3\.\d\d g", "a 3.0 g strike in the first case", w)
 w = window("one strike of 3.0 g")
@@ -325,11 +495,9 @@ green_removed_by=$removed_by
 echo "=== the stopWithTask build (the red for the swipe) ==="
 install "$stopwithtask_apk"
 adb logcat -c
-launch
-tap "Skip and use the standard setting"
-expect_screen "Standard setting: reacts at 2.0 g"
 c prox 5
-start_detection
+onboard
+expect_screen "Standard setting: reacts at 2.0 g"
 shake_case "stopWithTask build, before the swipe, on" strikes 3.0 2; expect "the red build works before the swipe" 1 0; cooldown
 shake_case "stopWithTask build, before the swipe, off" strikes 3.0 2; expect "the red build works before the swipe, off" 0 1; cooldown
 mark "stopWithTask build, the swipe"
@@ -345,5 +513,14 @@ if service_running; then fail "the stopWithTask build's service survived the swi
 shake_case "stopWithTask build, after the swipe" strikes 3.0 2
 if [ "$d_on" != 0 ]; then fail "the stopWithTask build still toggled after the swipe, so the swipe check cannot fail"; fi
 echo "ok   the swipe check caught the build that stops with its task: no torch, no service"
+
+echo "=== the notSticky build (the red for the restart) ==="
+install "$notsticky_apk"
+c prox 5
+onboard
+service_running || fail "the notSticky build's service is not running"
+kill9
+if came_back 60; then fail "the restart check passed on a build that never asks Android for a restart"; fi
+echo "ok   the restart check caught the build patched to START_NOT_STICKY: no service after the kill"
 c rest
 echo "shake scenario passed"

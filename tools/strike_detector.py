@@ -228,8 +228,9 @@ class Calibrator:
     which the detector itself, replaying the group with a second of lead-in, fires exactly once. None passes, or a lone strike: the group is refused (refused
     counts them) and the user tries again."""
 
-    def __init__(self):
-        self.finder = StrikeFinder(FLOOR_T)
+    def __init__(self, floor=FLOOR_T, ceiling=CEILING_T):
+        self.floor, self.ceiling = floor, ceiling
+        self.finder = StrikeFinder(floor)
         self.buffer = []
         self.group = []
         self.result = None
@@ -263,7 +264,7 @@ class Calibrator:
         start = group[0][0] - LEAD_IN
         replay = [x for x in self.buffer if x[0] >= start]
         for f in CANDIDATE_FRACTIONS:
-            th = min(max(f * b, quiet_floor, FLOOR_T), CEILING_T)
+            th = min(max(f * b, quiet_floor, self.floor), self.ceiling)
             if th <= c or th > b:
                 continue
             if count(replay, th) == 1:
@@ -273,9 +274,9 @@ class Calibrator:
         return None
 
 
-def calibrate(samples):
+def calibrate(samples, floor=FLOOR_T, ceiling=CEILING_T):
     """(threshold or None, groups refused) after feeding every sample."""
-    c = Calibrator()
+    c = Calibrator(floor, ceiling)
     for s in samples:
         th = c.on_sample(*s)
         if th is not None:

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -42,6 +41,8 @@ data class ScreenState(
     val calibrated: Boolean = false,
     val pocketGuard: Boolean = true,
     val notificationsDenied: Boolean = false,
+    /** False while Android may stop or not restart detection to save battery (Commission 2440). */
+    val batteryExempt: Boolean = true,
 )
 
 /** Every target is at least 56 dp high, above the 48 dp minimum; the instrumented test checks it. */
@@ -58,6 +59,8 @@ fun ShakeLightScreen(
     onAbout: () -> Unit,
     onPocketGuard: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onBattery: () -> Unit = {},
+    onLog: () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -101,16 +104,15 @@ fun ShakeLightScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        // The screen's two calls to action, no more (the checklist's "max of two mobile CTAs").
-        Button(
-            onClick = onToggleDetection,
-            modifier = Modifier.fillMaxWidth().heightIn(min = TargetHeight),
-        ) {
-            Text(
-                stringResource(if (state.detecting) R.string.action_stop_detection else R.string.action_start_detection),
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
+        // Detection is a switch (Commission 2440): the first launch's one button started it, so here it is on or off.
+        SwitchRow(
+            title = stringResource(R.string.detection_switch),
+            description = null,
+            checked = state.detecting,
+            enabled = true,
+            onChange = { onToggleDetection() },
+        )
+        // The screen's one call to action ("max of two mobile CTAs" in the checklist).
         OutlinedButton(
             onClick = onToggleTorch,
             enabled = state.hasFlash,
@@ -130,6 +132,15 @@ fun ShakeLightScreen(
             )
         }
 
+        if (!state.batteryExempt) {
+            Text(
+                text = stringResource(R.string.battery_not_exempt),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            LinkRow(stringResource(R.string.action_battery_allow), onBattery)
+        }
+
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
         Text(
@@ -144,42 +155,48 @@ fun ShakeLightScreen(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = TargetHeight)
-                .toggleable(
-                    value = state.pocketGuard && state.hasProximity,
-                    enabled = state.hasProximity,
-                    onValueChange = onPocketGuard,
-                    role = Role.Switch,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f).padding(end = 16.dp)) {
+        SwitchRow(
+            title = stringResource(R.string.pocket_guard_title),
+            description = stringResource(
+                if (state.hasProximity) R.string.pocket_guard_description else R.string.pocket_guard_unavailable,
+            ),
+            checked = state.pocketGuard && state.hasProximity,
+            enabled = state.hasProximity,
+            onChange = onPocketGuard,
+        )
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+        LinkRow(stringResource(R.string.action_shake_log), onLog)
+        LinkRow(stringResource(R.string.action_about), onAbout)
+    }
+}
+
+/** A full-width row that is one switch: the whole row toggles, and TalkBack reads it as a switch. */
+@Composable
+internal fun SwitchRow(title: String, description: String?, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = TargetHeight)
+            .toggleable(value = checked, enabled = enabled, onValueChange = onChange, role = Role.Switch),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            if (description != null) {
                 Text(
-                    text = stringResource(R.string.pocket_guard_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = stringResource(
-                        if (state.hasProximity) R.string.pocket_guard_description else R.string.pocket_guard_unavailable,
-                    ),
+                    text = description,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(
-                checked = state.pocketGuard && state.hasProximity,
-                onCheckedChange = null,
-                enabled = state.hasProximity,
-            )
         }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-
-        LinkRow(stringResource(R.string.action_about), onAbout)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

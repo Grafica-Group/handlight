@@ -57,6 +57,19 @@ def cases():
     case('RED two strikes, v0.1.3 rule (3 strokes)', count_v013(t2), 0)
     case('two strikes at 25 Hz fire once', count(trace('two-strikes-25hz')), 1)
     case('two strikes at 100 Hz fire once', count(trace('two-strikes-100hz')), 1)
+    # C2440: a ±2 g sensor saturating at 99.9 % of 19.6133 m/s², the strike on one axis (y and z x 0.1).
+    narrow = 19.6133 * 0.999
+    fit = 0.9 * 19.6133 / G
+
+    def clipped(name):
+        c = lambda v: max(-narrow, min(narrow, v))  # noqa: E731
+        return [(t, c(x), c(y * 0.1), c(z * 0.1)) for t, x, y, z in trace(name)]
+    for name in ('two-strikes', 'two-strikes-25hz', 'two-strikes-100hz'):
+        case(f'RED {name} on a ±2 g sensor at 2.0 g', count(clipped(name)), 0)
+        case(f'{name} on a ±2 g sensor at the fit', count(clipped(name), fit), 1)
+    case('RED calibration on a ±2 g sensor at the 2.0 g floor: threshold', fmt(calibrate(clipped('two-strikes'))[0]), 'None')
+    case('calibration on a ±2 g sensor with the fit: threshold',
+         fmt(calibrate(clipped('two-strikes'), fit, fit)[0]), '1.8000')
     one = trace('one-strike')
     case('one strike does not fire', count(one), 0)
     case('RED one strike, a detector that needs one strike', count(one, strikes_required=1), 1)

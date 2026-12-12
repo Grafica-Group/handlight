@@ -106,6 +106,19 @@ jobs:
           fi
           ci/assert-apk.sh "$apk" group.grafica.shakelight 37 26 Handlight
           sha256sum "$apk"
+      - name: The APK's permissions, no INTERNET (a copy with INTERNET added must fail first)
+        run: |
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/aapt2" dump badging app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/badging.txt"
+          cp "$RUNNER_TEMP/badging.txt" "$RUNNER_TEMP/badging-internet.txt"
+          echo "uses-permission: name='android.permission.INTERNET'" >> "$RUNNER_TEMP/badging-internet.txt"
+          set +e
+          python3 ci/permissions.py "$RUNNER_TEMP/badging-internet.txt"
+          red=$?
+          set -e
+          if [ "$red" != 1 ]; then echo "control failed: a badging with INTERNET gave exit $red, not 1"; exit 1; fi
+          echo "control ok: INTERNET was refused (exit $red)"
+          python3 ci/permissions.py "$RUNNER_TEMP/badging.txt"
       - name: The signer check refuses v0.1.4, signed by a throwaway debug key (the red for the signer)
         if: github.event_name != 'pull_request'
         run: |
@@ -156,7 +169,7 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew --no-daemon assembleDebug
-      - name: Build two reds of the same app, without the calibration's write and stopping with its task
+      - name: Build three reds of the same app, without the calibration's and onboarding's writes, stopping with its task, and not sticky
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/handlight-new.apk"
           python3 - <<'PY'
@@ -167,7 +180,12 @@ jobs:
               raise SystemExit('the write to patch out is not in SettingsStore.kt; the red would test nothing')
           new = ('fun saveCalibration(thresholdG: Double, peaksG: Pair<Double, Double>) { state.value = state.value.copy('
                  'thresholdG = thresholdG, calibrated = true, calibrationOffered = true, calibratedPeaksG = peaksG) }')
-          open(p, 'w').write(s.replace(old, new))
+          s = s.replace(old, new)
+          old = 'fun setOnboarded() = prefs.edit().putBoolean(KEY_ONBOARDED, true).commit()'
+          if s.count(old) != 1:
+              raise SystemExit('the onboarding write to patch out is not in SettingsStore.kt; the red would test nothing')
+          s = s.replace(old, 'fun setOnboarded() { state.value = state.value.copy(onboarded = true) }')
+          open(p, 'w').write(s)
           PY
           git diff --stat
           ./gradlew --no-daemon assembleDebug
@@ -185,7 +203,19 @@ jobs:
           ./gradlew --no-daemon assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/handlight-stopwithtask.apk"
           git checkout -- app/src/main/AndroidManifest.xml
-          sha256sum "$RUNNER_TEMP"/handlight-new.apk "$RUNNER_TEMP"/handlight-nopersist.apk "$RUNNER_TEMP"/handlight-stopwithtask.apk
+          python3 - <<'PY'
+          p = 'app/src/main/java/group/grafica/shakelight/service/ShakeService.kt'
+          s = open(p).read()
+          old = '// while the app is exempt from battery optimisation; otherwise startForeground is refused, caught above.\n        return START_STICKY'
+          if s.count(old) != 1:
+              raise SystemExit('the sticky return to patch is not in ShakeService.kt; the red would test nothing')
+          open(p, 'w').write(s.replace(old, old.replace('START_STICKY', 'START_NOT_STICKY')))
+          PY
+          git diff
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/handlight-notsticky.apk"
+          git checkout -- app/src/main/java/group/grafica/shakelight/service/ShakeService.kt
+          sha256sum "$RUNNER_TEMP"/handlight-new.apk "$RUNNER_TEMP"/handlight-nopersist.apk "$RUNNER_TEMP"/handlight-stopwithtask.apk "$RUNNER_TEMP"/handlight-notsticky.apk
       - name: Fetch the v0.1.1 release APK and compare signers
         run: |
           old=$RUNNER_TEMP/handlight-v0.1.1-debug.apk
@@ -203,7 +233,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
-          script: ci/shake.sh "$RUNNER_TEMP/handlight-v0.1.1-debug.apk" "$RUNNER_TEMP/handlight-new.apk" "$RUNNER_TEMP/handlight-nopersist.apk" "$RUNNER_TEMP/handlight-stopwithtask.apk"
+          script: ci/shake.sh "$RUNNER_TEMP/handlight-v0.1.1-debug.apk" "$RUNNER_TEMP/handlight-new.apk" "$RUNNER_TEMP/handlight-nopersist.apk" "$RUNNER_TEMP/handlight-stopwithtask.apk" "$RUNNER_TEMP/handlight-notsticky.apk"
       - if: always()
         uses: actions/upload-artifact@v7
         with:

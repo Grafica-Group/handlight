@@ -72,24 +72,36 @@ adb shell wm dismiss-keyguard
 adb shell settings put system font_scale 1.0
 sweep screenshots
 
-# First start opens the calibration (C2403); skipping it once keeps the main screen on later launches.
+# First start is one button (C2440): it asks for the battery exemption through the system's dialog, then starts.
 adb shell cmd uimode night yes
-launch; shot calibrate
-tap "Skip and use the standard setting"
-# The skip is written with apply(), asynchronously; launch force-stops at once, which lost it in run 48624490854.
+launch; shot start
+tap "Start Handlight"
+for i in 1 2 3 4 5 6; do
+  adb shell uiautomator dump /sdcard/ui.xml || true
+  adb pull /sdcard/ui.xml ui.xml || true
+  if python3 ci/tap.py ui.xml "Allow" >/dev/null; then break; fi
+  sleep 2
+done
+shot battery-dialog
+tap "Allow"
 sleep 3
+shot dark-detecting
+adb shell cmd statusbar expand-notifications
+shot notification
+adb shell cmd statusbar collapse
+tap "Shake detection"
+sleep 2
 launch; shot dark
 adb shell cmd uimode night no
 launch; shot light
 
 adb shell cmd uimode night yes
 launch
-tap "Start shake detection"
-shot dark-detecting
-adb shell cmd statusbar expand-notifications
-shot notification
-adb shell cmd statusbar collapse
-tap "Stop shake detection"
+adb shell input swipe 540 1800 540 700 300; sleep 1
+tap "Shake log"
+shot log
+launch
+adb shell input swipe 540 1800 540 700 300; sleep 1
 tap "About Handlight"
 shot about
 

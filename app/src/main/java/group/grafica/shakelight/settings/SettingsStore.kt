@@ -18,6 +18,10 @@ data class Settings(
     val calibrationOffered: Boolean = false,
     val calibratedPeaksG: Pair<Double, Double>? = null,
     val pocketGuard: Boolean = true,
+    /** The one-button first launch was done (Commission 2440); v0.1.4 and v0.1.5 users who met calibration count. */
+    val onboarded: Boolean = false,
+    /** The user turned detection on and has not turned it off: a service Android restarts keeps running only then. */
+    val detectionWanted: Boolean = false,
 )
 
 /** The settings in SharedPreferences, observed by both the screens and the service. */
@@ -50,6 +54,8 @@ class SettingsStore private constructor(context: Context) {
             calibrationOffered = prefs.getBoolean(KEY_OFFERED, false),
             calibratedPeaksG = if (calibrated && high > 0f) high.toDouble() to low.toDouble() else null,
             pocketGuard = prefs.getBoolean(KEY_POCKET_GUARD, true),
+            onboarded = prefs.getBoolean(KEY_ONBOARDED, false) || prefs.contains(KEY_OFFERED),
+            detectionWanted = prefs.getBoolean(KEY_WANTED, false),
         )
     }
 
@@ -60,6 +66,11 @@ class SettingsStore private constructor(context: Context) {
 
     fun setPocketGuard(value: Boolean) = prefs.edit().putBoolean(KEY_POCKET_GUARD, value).apply()
 
+    fun setOnboarded() = prefs.edit().putBoolean(KEY_ONBOARDED, true).commit()
+
+    // commit(), not apply(): the service reads it after a process death, and apply() can be lost with the process.
+    fun setDetectionWanted(value: Boolean) = prefs.edit().putBoolean(KEY_WANTED, value).commit()
+
     companion object {
         private const val KEY_OLD_SENSITIVITY = "sensitivity"
         private const val KEY_THRESHOLD = "threshold_g"
@@ -67,6 +78,8 @@ class SettingsStore private constructor(context: Context) {
         private const val KEY_PEAK_LOW = "calibration_peak_low_g"
         private const val KEY_OFFERED = "calibration_offered"
         private const val KEY_POCKET_GUARD = "pocket_guard"
+        private const val KEY_ONBOARDED = "onboarded"
+        private const val KEY_WANTED = "detection_wanted"
 
         @Volatile private var instance: SettingsStore? = null
 

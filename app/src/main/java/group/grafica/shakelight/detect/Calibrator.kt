@@ -8,7 +8,7 @@ import kotlin.math.min
  * detector will use (Commission 2403). Pure Kotlin; mirrored line for line by `Calibrator` in
  * tools/strike_detector.py.
  *
- * Strikes are found at [ShakeDetector.FLOOR_G]; a group of strikes ends after [CLUSTER_GAP_NANOS] of quiet.
+ * Strikes are found at the floor ([ShakeDetector.FLOOR_G], or lower on a narrow sensor: [SensorFit]); a group of strikes ends after [CLUSTER_GAP_NANOS] of quiet.
  * From a group of two or more, b is the second-highest peak and c the highest of the rest (none: 0); q is
  * the highest total in the quiet windows around the two highest strikes, and when q reaches the quiet
  * minimum the threshold must be at least q / 0.75 + 0.05 g, so the user's own wind-up or recoil does not
@@ -18,10 +18,14 @@ import kotlin.math.min
  * threshold the user's own gesture would not fire. None passes, or a lone strike: the group is refused
  * ([refused] counts them) and the user tries again.
  */
-class Calibrator {
+class Calibrator(
+    /** The floor and ceiling of this phone's sensor, from [SensorFit.bounds]; the defaults are a ±4 g sensor's or wider. */
+    private val floorG: Double = ShakeDetector.FLOOR_G,
+    private val ceilingG: Double = ShakeDetector.CEILING_G,
+) {
     private class Sample(val t: Long, val x: Double, val y: Double, val z: Double)
 
-    private val finder = StrikeFinder(ShakeDetector.FLOOR_G)
+    private val finder = StrikeFinder(floorG)
     private val buffer = ArrayDeque<Sample>()
     private val group = ArrayList<Strike>()
 
@@ -79,7 +83,7 @@ class Calibrator {
         val start = done.first().startNanos - LEAD_IN_NANOS
         val replay = buffer.filter { it.t >= start }
         for (f in CANDIDATE_FRACTIONS) {
-            val th = min(max(max(f * b, quietFloor), ShakeDetector.FLOOR_G), ShakeDetector.CEILING_G)
+            val th = min(max(max(f * b, quietFloor), floorG), ceilingG)
             if (th <= c || th > b) continue
             val detector = ShakeDetector(th)
             if (replay.count { detector.onSample(it.t, it.x, it.y, it.z) } == 1) {

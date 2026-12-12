@@ -60,6 +60,10 @@ class ShakeDetector(
     var lastRefusal: String? = null
         private set
 
+    /** Pairs judged and refused so far, so the service logs each refusal once even when two read the same (C2440). */
+    var refusalCount: Int = 0
+        private set
+
     /** True while free fall blocks strikes. */
     val blocked: Boolean get() = blockedUntil.let { it != null && (prevT ?: 0L) < it }
 
@@ -134,7 +138,10 @@ class ShakeDetector(
             }
         }
         lastRefusal = refusal
-        if (refusal != null) return false
+        if (refusal != null) {
+            refusalCount++
+            return false
+        }
         lastFire = t
         strikes.clear()
         return true
