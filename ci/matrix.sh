@@ -23,7 +23,8 @@ adb shell dumpsys deviceidle whitelist +$pkg
 adb shell settings put system screen_off_timeout 1800000
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard || true
-adb logcat -c
+# API 26's emulator refuses to clear the main log (run 49030564685: «failed to clear the 'main' log»).
+adb logcat -c || true
 
 set +x
 fail() { echo "FAIL: $*"; adb exec-out screencap -p > "$out/failure.png" || true; adb logcat -d -s Handlight:I > "$out/handlight-log.txt" || true; exit 1; }

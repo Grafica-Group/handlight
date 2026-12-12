@@ -13,7 +13,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -23,7 +25,6 @@ import group.grafica.shakelight.shakelog.ShakeLog
 import group.grafica.shakelight.shakelog.ShakeLogEntry
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 /** What the export did, for the screen. */
 enum class ExportState { IDLE, SAVED, NOT_SAVED }
@@ -44,7 +45,8 @@ fun ShakeLogScreen(
     modifier: Modifier = Modifier,
 ) {
     val s = ShakeLog.summary(entries)
-    val time = SimpleDateFormat("d MMM HH:mm:ss", Locale.getDefault())
+    val locale = LocalConfiguration.current.locales[0]
+    val time = remember(locale) { SimpleDateFormat("d MMM HH:mm:ss", locale) }
     Column(
         modifier = modifier
             .fillMaxSize()
