@@ -21,6 +21,13 @@ import kotlin.math.min
  */
 object SensorFit {
     const val RANGE_FRACTION = 0.9
+
+    /**
+     * Under this a reported range is not believed: no real accelerometer spans less than ±2 g. The API 26 CI emulator
+     * reports 2.80 m/s² (0.29 g) and still delivers 3 g (run 49031280043); believed, it set the threshold to 0.26 g,
+     * under gravity itself.
+     */
+    const val MIN_PLAUSIBLE_RANGE_G = 1.9
     const val LOW_FRACTION = 0.8
 
     /** 200 Hz: Android 12 and later cap a listener there without HIGH_SAMPLING_RATE_SENSORS. */
@@ -28,10 +35,10 @@ object SensorFit {
 
     data class Bounds(val floorG: Double, val ceilingG: Double)
 
-    /** The threshold's bounds on a sensor of this maximum range, in m/s²; 0 or less means unknown, the defaults. */
+    /** The threshold's bounds on a sensor of this maximum range, in m/s²; an implausible range means unknown, the defaults. */
     fun bounds(maxRangeMs2: Double): Bounds {
         val rangeG = maxRangeMs2 / ShakeDetector.STANDARD_GRAVITY
-        if (rangeG <= 0.0) return Bounds(ShakeDetector.FLOOR_G, ShakeDetector.CEILING_G)
+        if (rangeG < MIN_PLAUSIBLE_RANGE_G) return Bounds(ShakeDetector.FLOOR_G, ShakeDetector.CEILING_G)
         val cap = RANGE_FRACTION * rangeG
         return Bounds(min(ShakeDetector.FLOOR_G, cap), min(ShakeDetector.CEILING_G, cap))
     }

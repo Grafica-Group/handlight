@@ -8,7 +8,7 @@
     <string name="status_torch_off">The flashlight is off</string>
     <string name="status_no_flash">This phone has no flashlight</string>
     <string name="detection_switch">Shake detection</string>
-    <string name="battery_not_exempt">Android may stop shake detection to save battery, and will not start it again after it stops.</string>
+    <string name="battery_not_exempt">Handlight may not run in the background, so Android or the phone\'s battery manager may stop shake detection to save battery.</string>
     <string name="action_battery_allow">Let Handlight run in the background</string>
     <string name="action_shake_log">Shake log</string>
     <string name="action_torch_on">Turn the flashlight on</string>

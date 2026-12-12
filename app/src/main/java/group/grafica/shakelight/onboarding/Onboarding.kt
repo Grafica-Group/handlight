@@ -7,10 +7,11 @@ package group.grafica.shakelight.onboarding
  * - Notifications, on Android 13 (API 33) and later only, where the foreground service's notification needs
  *   the user's permission. Asked once: a refusal does not stop the walk, because Android still runs the service
  *   without its notification and the in-app switch still stops it.
- * - The battery-optimisation exemption. It lets the service keep its wake lock in Doze and lets Android
- *   restart it after the process is killed: «The user turns off battery optimizations for your app» is one of
- *   the exemptions from background start restrictions on Android 12+ (developer.android.com, «Restrictions on
- *   starting a foreground service from the background», read 12 December 2026). Asked once too.
+ * - The battery-optimisation exemption, against Doze and battery managers. «The user turns off battery
+ *   optimizations for your app» is one of the exemptions from background start restrictions on Android 12+
+ *   (developer.android.com, «Restrictions on starting a foreground service from the background», read 12 December
+ *   2026). On the API 35 emulator a killed service came back with and without it (CI run 49031280043), so its
+ *   effect on a phone is unmeasured. Asked once too.
  * - Then start.
  */
 object Onboarding {

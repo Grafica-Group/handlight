@@ -56,8 +56,10 @@ import java.util.Locale
  *
  * It runs as a foreground service of type specialUse, with a notification that says it is on, names the last
  * detection, and carries Stop and «Not a shake». The user starts it from the visible screen, never at boot; if its
- * process dies, Android restarts it (START_STICKY) and it resumes only while the user still wants detection on,
- * which Android 12+ allows only when the app is exempt from battery optimisation (Commission 2440). A partial wake lock keeps the CPU awake for the sensor while it runs; that is the
+ * process dies, Android restarts it (START_STICKY) and it resumes only while the user still wants detection on
+ * (Commission 2440). Android's documentation lists the battery-optimisation exemption among the exemptions from
+ * background start restrictions; on the API 35 emulator the restart happened with and without it (CI run
+ * 49031280043), so where a phone refuses it, the refusal is caught and detection stays off. A partial wake lock keeps the CPU awake for the sensor while it runs; that is the
  * battery cost of the feature, shown to the user by the ongoing notification, and sampling drops
  * to 25 Hz on Battery Saver or a low battery and stops at a critical one.
  *
@@ -216,8 +218,8 @@ class ShakeService : Service(), SensorEventListener {
         Log.i(TAG, "start: foreground service on${if (restarted) ", restarted by the system" else ""}; battery optimisation exempt $exempt")
         applySamplingMode()
         mutableRunning.value = true
-        // Sticky: if the process dies, Android restarts the service. On Android 12+ that restart is allowed only
-        // while the app is exempt from battery optimisation; otherwise startForeground is refused, caught above.
+        // Sticky: if the process dies, Android restarts the service. Where Android 12+ refuses the restart's
+        // startForeground (a background start), the refusal is caught above.
         return START_STICKY
     }
 

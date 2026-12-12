@@ -71,6 +71,21 @@ echo "ok   the one button started detection on API $api"
 
 python3 ci/console.py rest
 sleep 3
+# Does the console's injection reach the app on this emulator? Hold 3.0 g for a full second, then look for the
+# service's «peak of the last second» line. Run 49031280043: on API 30 strikes injected the same way never arrived.
+adb emu sensor set acceleration 0:29.42:0
+sleep 1.5
+python3 ci/console.py rest
+sleep 1.5
+if ! adb logcat -d -s Handlight:I | grep -q "peak of the last second: [2-9]\."; then
+  echo "INCONCLUSIVE on API $api: a 3.0 g value held for 1 s through the emulator console never reached the app"
+  echo "(no «peak of the last second» line), so this emulator cannot test detection; the strike checks are skipped."
+  adb logcat -d -s Handlight:I > "$out/handlight-log.txt" || true
+  grep -E "create: |fit: |rate: " "$out/handlight-log.txt" || true
+  echo "matrix API $api passed without the strike checks"
+  exit 0
+fi
+echo "ok   injection arrives on API $api: $(adb logcat -d -s Handlight:I | grep -m1 'peak of the last second' | sed 's/.*Handlight: //')"
 f0=$(fires)
 python3 ci/console.py strikes 3.0 2
 sleep 3

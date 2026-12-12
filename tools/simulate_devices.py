@@ -32,13 +32,14 @@ def clip(samples, max_range):
 
 
 RANGE_FRACTION = 0.9
+MIN_PLAUSIBLE_RANGE_G = 1.9
 
 
 def device_fit(max_range_ms2, floor=2.0, ceiling=3.5):
     """The threshold bounds for a sensor of this range: SensorFit.kt mirrors it line for line. A sensor
     saturates at its last count, which can sit just under maximumRange, so the cap is 0.9 of the range."""
     range_g = max_range_ms2 / G
-    if range_g <= 0:
+    if range_g < MIN_PLAUSIBLE_RANGE_G:  # the API 26 emulator reports 2.80 m/s2 (C2440): not believed
         return floor, ceiling
     cap = RANGE_FRACTION * range_g
     return min(floor, cap), min(ceiling, cap)

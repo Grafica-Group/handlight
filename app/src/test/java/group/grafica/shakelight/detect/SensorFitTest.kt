@@ -2,6 +2,7 @@ package group.grafica.shakelight.detect
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -41,6 +42,18 @@ class SensorFitTest {
             assertEquals("floor at $range", ShakeDetector.FLOOR_G, SensorFit.bounds(range).floorG, 0.0)
             assertEquals("ceiling at $range", ShakeDetector.CEILING_G, SensorFit.bounds(range).ceilingG, 0.0)
         }
+    }
+
+    @Test
+    fun anImpossibleRangeIsNotBelieved() {
+        // The API 26 CI emulator reports 2.80 m/s² and delivers 3 g (run 49031280043). The red: believed, the cap
+        // would be 0.9 × 0.29 g = 0.26 g, under gravity, and every sample would be a strike.
+        val believed = SensorFit.RANGE_FRACTION * 2.80 / g
+        assertTrue("the naive cap $believed is under 1 g", believed < 1.0)
+        assertEquals(SensorFit.Bounds(ShakeDetector.FLOOR_G, ShakeDetector.CEILING_G), SensorFit.bounds(2.80))
+        // A range of 1.95 g is believed (cap 1.755 g); 1.85 g, under the 1.9 g plausibility floor, is not.
+        assertEquals(1.755, SensorFit.bounds(1.95 * g).floorG, 1e-9)
+        assertEquals(ShakeDetector.FLOOR_G, SensorFit.bounds(1.85 * g).floorG, 0.0)
     }
 
     @Test
