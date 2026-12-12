@@ -206,7 +206,7 @@ jobs:
           python3 - <<'PY'
           p = 'app/src/main/java/group/grafica/shakelight/service/ShakeService.kt'
           s = open(p).read()
-          old = '// while the app is exempt from battery optimisation; otherwise startForeground is refused, caught above.\n        return START_STICKY'
+          old = '// startForeground (a background start), the refusal is caught above.\n        return START_STICKY'
           if s.count(old) != 1:
               raise SystemExit('the sticky return to patch is not in ShakeService.kt; the red would test nothing')
           open(p, 'w').write(s.replace(old, old.replace('START_STICKY', 'START_NOT_STICKY')))
