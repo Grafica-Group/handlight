@@ -1,0 +1,12 @@
+# ci/matrix.sh on the API 30 emulator, CI run 49034078499, commit 88b8f36. From «set +x» to the verdict.
+API level 30, google/sdk_gphone_x86_64/generic_x86_64_arm64:11/RSR1.240422.006/12134477:userdebug/dev-keys
++ set +x
+ok   on screen: «Start Handlight»
+ok   the one button started detection on API 30
+strikes: 1 of 3.0 g (lateral 27.74 m/s2), 0.25 s apart, in 0.08 s
+INCONCLUSIVE on API 30: one 80 ms strike of 3.0 g injected through the emulator console never reached the
+app as a strike (no «strike:» line), so this emulator cannot render the gesture; the strike checks are skipped.
+12-12 22:28:02.629  6643  6643 I Handlight: create: accelerometer Goldfish 3-axis Accelerometer by The Android Open Source Project, max 39.30, resolution 0.00; proximity Goldfish Proximity sensor by The Android Open Source Project, max 1.00, resolution 1.00; flash false
+12-12 22:28:02.629  6643  6643 I Handlight: fit: threshold between 2.00 and 3.50 g on this accelerometer
+12-12 22:28:04.663  6643  6643 I Handlight: rate: delivered 50.00 Hz, asked 20000 us
+matrix API 30 passed without the strike checks

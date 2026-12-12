@@ -1,0 +1,111 @@
+--- a/app/src/main/AndroidManifest.xml
+--- a/app/src/main/java/group/grafica/shakelight/service/ShakeService.kt
+=== v0.1.1, the released APK (C2379's control and red) ===
+ok   v0.1.1 far, first shake turns the torch on: on +1, off +0 as expected
+ok   v0.1.1 far, second shake turns it off: on +0, off +1 as expected
+ok   v0.1.1 proximity 0, no torch: on +0, off +0 as expected
+=== the no-persistence build (the red for the restart checks) ===
+ok   on screen: «Start Handlight»
+ok   one button: battery exemption granted, detection on
+ok   on screen: «Waiting for two strikes…»
+ok   on screen: «Done. Your strikes reached 3.5 and 3.5 g, so Handlight now reacts at 2.1 g.»
+ok   on screen: «Tuned to your strikes: reacts at 2.1 g»
+ok   on screen: «Start Handlight»
+ok   the second-launch check caught the build without the onboarding's write: the one button is back
+ok   on screen: «Standard setting: reacts at 2.0 g»
+ok   the restart check caught the build without persistence: the calibration is gone
+=== this build ===
+--- first start: one button (C2440) ---
+ok   on screen: «Start Handlight»
+ok   one button: battery exemption granted, detection on
+ok   the second launch shows the switch, not the button
+--- calibration, from the main screen ---
+ok   on screen: «Waiting for two strikes…»
+ok   on screen: «Strike a little harder: the strongest so far reached 1.8 g, and a strike needs 2.0 g.»
+ok   on screen: «Done. Your strikes reached 3.5 and 3.5 g, so Handlight now reacts at 2.1 g.»
+ok   settings.xml holds the calibrated threshold:  <float name="threshold_g" value="2.1000361" />
+ok   on screen: «Tuned to your strikes: reacts at 2.1 g»
+--- detection at the calibrated 2.1 g, proximity 0 (C2379's green) ---
+ok   two strikes turn the torch on: on +1, off +0 as expected
+ok   two strikes turn it off: on +0, off +1 as expected
+ok   the shake log holds both fires: toggled true, torch on then off, peaks about 3.0 g
+ok   one strike does nothing (the red): on +0, off +0 as expected
+ok   two strikes under the 2.1 g threshold do nothing: on +0, off +0 as expected
+ok   four strokes are a rhythm, not a double strike: on +0, off +0 as expected
+--- the calibration across a restart ---
+ok   on screen: «Tuned to your strikes: reacts at 2.1 g»
+ok   after the restart, torch on: on +1, off +0 as expected
+ok   after the restart, torch off: on +0, off +1 as expected
+--- detection after the app is swiped away ---
+ok   the service still runs after the swipe
+ok   with the app swiped away, torch on: on +1, off +0 as expected
+ok   with the app swiped away, torch off: on +0, off +1 as expected
+ok   pocket guard blocks covered strikes: on +0, off +0 as expected
+ok   uncovered again, torch on: on +1, off +0 as expected
+ok   uncovered again, torch off: on +0, off +1 as expected
+ok   screen off, torch on: on +1, off +0 as expected
+ok   screen off, torch off: on +0, off +1 as expected
+--- «Not a shake» from the notification (C2440) ---
+ok   the fire to mark turns the torch on: on +1, off +0 as expected
+ok   «Not a shake» marked the fire and put the torch back
+--- a killed process comes back with the exemption (START_STICKY, C2440) ---
+ok   after Android's restart, torch on: on +1, off +0 as expected
+ok   after Android's restart, torch off: on +0, off +1 as expected
+--- measured, not asserted: the same kill without the exemption ---
+measured: without the battery exemption the killed service came back
+--- measured: Doze forced, with the exemption ---
+ok   in forced Doze, torch on: on +1, off +0 as expected
+ok   in forced Doze, torch off: on +0, off +1 as expected
+--- the test-trace recorder ---
+ok   on screen: «About Handlight»
+ok   on screen: «Made by Grafica Group.»
+ok   on screen: «Save the trace»
+ok   the recorder's file replays as one double strike
+=== this build's tagged lines ===
+--------- beginning of main
+ok   the log has the calibration's peaks and threshold
+ok   the log has the calibrated threshold applied to the service
+ok   the log has proximity 0 distrusted at the first reading
+ok   the log has a far first reading trusted
+ok   the log has a covered strike discarded
+ok   the log has two strikes asking for the torch on
+ok   the log has two strikes asking for the torch off
+ok   the log has the screen going off while detecting
+ok   the log has the service told of the swipe
+ok   the log has the range fit, unchanged on the emulator's ±4 g
+ok   the log has the delivered rate measured
+ok   the log has the one-button walk reaching START
+ok   the log has a fire logged as toggled
+ok   the log has «Not a shake» putting the torch back
+ok   the log has Android's restart, exempt
+ok   the log has a 3.0 g strike in the first case
+ok   the log has the lone strike arriving
+ok   the log lacks a fire on one strike
+ok   the log has the 1.9 g strikes arriving
+ok   the log lacks a strike counted under the threshold
+ok   the log has the four strokes arriving as strikes
+ok   the log has the rhythm refused, with its reason
+ok   the log lacks a fire on four strokes
+ok   the log lacks a fire while covered
+=== the stopWithTask build (the red for the swipe) ===
+ok   on screen: «Start Handlight»
+ok   one button: battery exemption granted, detection on
+ok   on screen: «Standard setting: reacts at 2.0 g»
+ok   the red build works before the swipe: on +1, off +0 as expected
+ok   the red build works before the swipe, off: on +0, off +1 as expected
+red build after the swipe: the service logged its destroy; the app's process is 9803
+removal: this build by stack-remove, the red build by swipe-250
+ok   the swipe check caught the build that stops with its task: no torch, no service
+=== the notSticky build (the red for the restart) ===
+ok   on screen: «Start Handlight»
+ok   one button: battery exemption granted, detection on
+ok   the restart check caught the build patched to START_NOT_STICKY: no service after the kill
+============================
+---
+---
+---
+---
+---
+---
+---
+---

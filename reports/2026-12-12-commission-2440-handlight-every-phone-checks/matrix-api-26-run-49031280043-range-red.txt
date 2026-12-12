@@ -1,0 +1,11 @@
+# API 26 emulator, CI run 49031280043, commit 69a8ef1, before the plausibility floor: the app's own log (tag Handlight), proximity and torch lines dropped. The reported range 2.80 m/s² fitted the threshold to 0.26 g; two injected 3.0 g strikes added no fire row.
+12-12 21:59:59.644  5445  5445 I Handlight: onboarding: State(sdk=26, notificationsGranted=true, notificationsAsked=false, batteryExempt=true, batteryAsked=false) -> START
+12-12 21:59:59.711  5445  5445 I Handlight: create: accelerometer Goldfish 3-axis Accelerometer by The Android Open Source Project, max 2.80, resolution 0.00; proximity Goldfish Proximity sensor by The Android Open Source Project, max 1.00, resolution 1.00; flash false
+12-12 21:59:59.711  5445  5445 I Handlight: fit: threshold between 0.26 and 0.26 g on this accelerometer
+12-12 21:59:59.712  5445  5445 I Handlight: settings: threshold 0.26 g (default, stored 2.00 g held to this sensor), quiet level 1.50 g, pocket guard true
+12-12 21:59:59.713  5445  5445 I Handlight: pocket guard: proximity registered, its first reading decides trust
+12-12 21:59:59.724  5445  5445 I Handlight: start: foreground service on; battery optimisation exempt true
+12-12 21:59:59.725  5445  5445 I Handlight: sampling: NORMAL, 20000 us (battery 100 %, saver false, plugged true)
+12-12 22:00:01.765  5445  5445 I Handlight: rate: delivered 50.00 Hz, asked 20000 us
+12-12 22:00:04.805  5445  5445 I Handlight: peak of the last second: 3.00 g
+12-12 22:00:05.825  5445  5445 I Handlight: peak of the last second: 3.00 g

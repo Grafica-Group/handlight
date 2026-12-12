@@ -1,0 +1,20 @@
+# ci/matrix.sh on the API 26 emulator, CI run 49034078499, commit 88b8f36. From «set +x» to the verdict.
+API level 26, Android/sdk_gphone_x86_64/generic_x86_64:8.0.0/OSR1.180418.026/6741039:userdebug/dev-keys
++ set +x
+ok   on screen: «Start Handlight»
+ok   the one button started detection on API 26
+strikes: 1 of 3.0 g (lateral 27.74 m/s2), 0.25 s apart, in 0.08 s
+ok   a short strike arrives on API 26: strike: 3.00 g, 79 ms wide, threshold 2.00 g
+strikes: 2 of 3.0 g (lateral 27.74 m/s2), 0.25 s apart, in 0.33 s
+two strikes of 3.0 g: fire rows 0 -> 1
+strikes: 1 of 3.0 g (lateral 27.74 m/s2), 0.25 s apart, in 0.08 s
+one strike of 3.0 g (the red): fire rows 1 -> 1
+time_local,time_ms,kind,peak_g,threshold_g,toggled,torch,reason,not_a_shake
+2026-12-12T22:28:06.016+0000,1797114486016,fire,3.00,2.00,false,on,no flash,false
+12-12 22:27:53.177  5230  5230 I Handlight: onboarding: State(sdk=26, notificationsGranted=true, notificationsAsked=false, batteryExempt=true, batteryAsked=false) -> START
+12-12 22:27:53.316  5230  5230 I Handlight: fit: threshold between 2.00 and 3.50 g on this accelerometer
+12-12 22:27:53.329  5230  5230 I Handlight: start: foreground service on; battery optimisation exempt true
+12-12 22:27:55.355  5230  5230 I Handlight: rate: delivered 49.95 Hz, asked 20000 us
+12-12 22:28:06.019  5230  5230 I Handlight: log: fire, peak 3.00 g, toggled false (no flash)
+12-12 22:27:53.316  5230  5230 I Handlight: create: accelerometer Goldfish 3-axis Accelerometer by The Android Open Source Project, max 2.80, resolution 0.00; proximity Goldfish Proximity sensor by The Android Open Source Project, max 1.00, resolution 1.00; flash false
+matrix API 26 passed

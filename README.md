@@ -4,7 +4,7 @@ An Android app that turns the flashlight on and off when you shake the phone. It
 
 Kotlin · Jetpack Compose · Material 3 · minSdk 26 (Android 8.0) · targetSdk 37 (Android 17)
 
-> **Status, 12 December 2026.** v0.2.0 fits detection to each phone's accelerometer, starts with one button, and keeps an on-phone log of every detection. The app builds; its unit tests replay synthetic traces; injected strikes fire it on CI emulators of Android 14 and 15 (API 34, 35), and on Android 15 they toggle the emulated flash, also after the app is swiped away, after its process is killed and in forced Doze. No real hand's strike has been recorded or measured yet, and v0.2.0 has not met a phone (see [Verified and not verified](#verified-and-not-verified)).
+> **Status, 12 December 2026.** v0.2.0 fits detection to each phone's accelerometer, starts with one button, and keeps an on-phone log of every detection. The app builds; its unit tests replay synthetic traces; injected strikes fire it on CI emulators of Android 8.0, 14 and 15 (API 26, 34, 35), the Android 11 emulator is inconclusive because its console does not deliver a short strike, and on Android 15 they toggle the emulated flash, also after the app is swiped away, after its process is killed and in forced Doze. No real hand's strike has been recorded or measured yet, and v0.2.0 has not met a phone (see [Verified and not verified](#verified-and-not-verified)).
 
 | First start: one button | Detection on | Notification | Shake log | Dark | Light | About | Largest font |
 |---|---|---|---|---|---|---|---|
@@ -208,7 +208,7 @@ To build locally you need JDK 17 and the Android SDK with the platform `android-
 |---|---|
 | The build, the APK's manifest values, its permissions and its signer | A real hand's double strike turning the flashlight on, on any phone |
 | The detector, calibration and the fit to a ±2 g accelerometer on synthetic traces, each with its red | The models behind the traces: strike shape, wind-up, recoil, walking, a drop, a tap |
-| Injected strikes firing on the Android 14 and 15 emulators, and toggling the emulated flash on 15 | Any real ±2 g accelerometer, or a phone that delivers fewer readings than asked: the fit is simulated, and the emulators report ±4 g |
+| Injected strikes firing on the Android 8.0, 14 and 15 emulators, and toggling the emulated flash on 15 (Android 11: inconclusive, its console does not deliver a short strike) | Any real ±2 g accelerometer, or a phone that delivers fewer readings than asked: the fit is simulated; the emulators report ±4 g, except Android 8.0's 2.80 m/s², which the fit refuses to believe |
 | The one button, the second launch's switch, the shake log and «Not a shake» | False fires in a hand or a pocket (the walking figures are from a waist) |
 | Detection after the app is swiped away, after its process is killed (with and without the exemption), and in forced Doze (with it) | Detection on phones whose maker kills background apps despite the exemption (Honor's App launch, Xiaomi's autostart, Samsung's sleeping apps) |
 | The calibration surviving a killed process | The 25 Hz battery-saver rate on a real phone (88 % on modelled strikes) |
